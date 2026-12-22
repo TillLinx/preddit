@@ -77,6 +77,7 @@
 - 2026-12-22（追加）：wordmark 常驻信号扫光（待机心跳＋刷新扫描＋完成确认）；「只动 transform/opacity」「不新增装饰性循环动画」两条对 wordmark 高光层开例外，reduced-motion 不降级。
 - 2026-12-22（追加）：用户反馈扫光太淡太稀；底字 `--ink` → `--ink2`，待机 7s/0.9s → 4s/1.1s，带宽 35% → 45%（峰值 70%／100%、刷新 1.8s/趟、暂停项不变）；回退线改为待机周期 <3s。同日用户再定：扫光由白改绿（`--green #3fb950`），绿色职责表加 wordmark 信号扫光带。
 - 2026-12-22（追加）：去掉吸顶 app bar 与详情顶栏的毛玻璃（半透明底＋blur），改实底 `--bg`（用户裁定；参考 Hyperliquid 顶部现状）；收藏库遮罩 `blur(4px)` 保留；`--bar-bg` token 删除。
+- 2026-12-22（追加）：iOS 主屏 PWA 状态栏样式 `black-translucent` → `default`（去 iOS 26 standalone 的 Liquid Glass 顶部模糊带；状态栏由 `theme-color #0d0f12` 上色）；补 `apple-mobile-web-app-capable`；`display-mode: standalone` 加 `html { min-height: calc(100% + env(safe-area-inset-top)) }` 兼容旧图标（新安装空转）。
 
 ## 未确认项
 

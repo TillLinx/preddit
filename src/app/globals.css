@@ -1331,3 +1331,11 @@ a {
     transition: none;
   }
 }
+
+/* 旧安装兼容：black-translucent 时代添加的主屏图标（iOS 26 前）底部会缺一截白条；
+   新安装（status-bar-style=default）safe-area-inset-top 为 0，此规则空转。 */
+@media (display-mode: standalone) {
+  html {
+    min-height: calc(100% + env(safe-area-inset-top));
+  }
+}

@@ -11,8 +11,13 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
-    statusBarStyle: "black-translucent",
+    // iOS 26 主屏 standalone 下 black-translucent 会触发系统 Liquid Glass 顶部模糊带；
+    // default 让内容从状态栏下方开始，状态栏颜色由 theme-color(#0d0f12) 上色。
+    statusBarStyle: "default",
     title: "Preddit",
+  },
+  other: {
+    "apple-mobile-web-app-capable": "yes",
   },
   icons: {
     icon: "/icons/icon-192.png?v=6",
