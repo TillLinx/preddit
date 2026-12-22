@@ -18,7 +18,7 @@ The core workflow is manual refresh rather than scheduled reports:
 
 - Stable production URL: https://preddit-indol.vercel.app
 - Vercel project: `tilllind-s-projects/preddit`
-- Latest production deployment (2026-12-22): `https://preddit-3mbzbom6p-tilllind-s-projects.vercel.app`, Ready and aliased to the stable URL. Deployment steps live in `AGENTS.md` → Deployment.
+- Latest production deployment (2026-12-22): `https://preddit-7ll00r43n-tilllind-s-projects.vercel.app`, Ready and aliased to the stable URL. Deployment steps live in `AGENTS.md` → Deployment.
 - Active production collection sources are Hacker News, TechCrunch RSS, GitHub repository search, and Product Hunt's official GraphQL API.
 - The production home and `sw.js?v=8` returned HTTP 200 after deployment; unauthenticated collection correctly returned HTTP 401.
 - Latest measured end-to-end refresh: about 43 seconds locally on 2026-12-20 (20 items, Alibaba Cloud Bailian `deepseek-v4.1-flash-1214`, `reasoning_effort: high`). Model latency varies.
@@ -257,7 +257,8 @@ The core workflow is manual refresh rather than scheduled reports:
 
 - 用户裁定：去掉吸顶毛玻璃（参考 Hyperliquid 顶部现状）。`globals.css`：`.feed-header` 与 `.detail-bar` 的 `background: var(--bar-bg)` ＋ `-webkit-backdrop-filter / backdrop-filter: blur(16px) saturate(140%)` 改为 `background: var(--bg)`；`--bar-bg` token 删除；文件头注释同步。`DESIGN.md` 色彩与职责登记改为三处（收藏库遮罩 `blur(4px)` 与弹层顶投影、简报卡渐变保留），布局两处改「实底 `--bg`」，变更记录已记。
 - Verification: `npx vitest run` 30 files / 163 tests passed；`npx tsc --noEmit`；`npm run lint -- --max-warnings=0`；`npm run build`。Local production build + headless Edge CDP 6 项断言全过（`output/motion-check/results-7.json`、`header-solid-scrolled.png`）：`.feed-header` / `.detail-bar` `backdropFilter` 为 `none`、`background` 为 `rgb(13, 15, 18)`、滚动 520px 后 header 仍 `top=0` 实底遮挡、`.sheet-backdrop` 仍 `blur(4px)`、移动端同样实底无溢出、无 console 错误。
-- Not done: git commit/push 与 Vercel 部署未执行。
+- Released 2026-12-22: `https://preddit-7ll00r43n-tilllind-s-projects.vercel.app`, aliased to https://preddit-indol.vercel.app; source commit `4f40155` on `origin/main`. Post-deploy checks: home 200 with SSR skeleton and no misleading empty text; `sw.js?v=8` serves `preddit-shell-v8`; deployed CSS has zero `blur(16px)` and keeps the sheet scrim `blur(4px)`, with `.feed-header` / `.detail-bar` on `background: var(--bg)`; unauthenticated `POST /api/collect`, `GET /api/hn-link/hn_1`, `POST /api/refresh` return 401; authenticated `POST /api/refresh` (merged-path body) returned 200 in 40.3s with `translationStatus: "translated"`, cache version `2026-12-20-signal-v2:deepseek-v4.1-flash-1214`, 20 items from hackernews/techcrunch/github/producthunt.
+- Not done: 无。
 
 ## Known limitations and risks
 
