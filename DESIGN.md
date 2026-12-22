@@ -7,7 +7,7 @@
 
 - 中文阅读正文与标题用系统无衬线：`-apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif`（默认即选择）。
 - 时间、数字、来源标签、计数、技术标识用等宽：`"Cascadia Mono", Consolas, ui-monospace, "SF Mono", …`，正文启用 `tabular-nums`。
-- wordmark 用本地展示字体栈（Bahnschrift / Aptos Display / Segoe UI Variable Display），中性 `--ink`。
+- wordmark 用本地展示字体栈（Bahnschrift / Aptos Display / Segoe UI Variable Display），中性 `--ink2`（2026-12-22 由 `--ink` 调暗，给信号扫光留亮度差）。
 - 语气：中性灰深底、手机 PWA 为主的 App 阅读界面；正文让位给可读性，元信息保留等宽读数质感。
 
 ## 色彩与职责
@@ -18,7 +18,7 @@
 
 | 色 | 值 | preddit 职责 |
 |---|---|---|
-| 绿 | `#3fb950` | 强调与正向信号：新发现徽标（文字＋圆点）、创业信号 strong 左条与标签、「N 新发现」读数、收藏星激活态 |
+| 绿 | `#3fb950` | 强调与正向信号：新发现徽标（文字＋圆点）、创业信号 strong 左条与标签、「N 新发现」读数、收藏星激活态、wordmark 信号扫光带（2026-12-22 用户裁定） |
 | 琥珀 | `#d29922` | 待确认与警示：创业信号 watch 左条与标签、存储告警文字 |
 | 红 | `#f85149` | 失效与错误：刷新错误面板左条、收藏失败提示左条 |
 | 中性 | `ink2` / `mut` / `line2` | 结构元素、分类 chip 选中态、context 信号、热门讨论块、入选依据 |
@@ -52,7 +52,7 @@
 - 只动 `transform` / `opacity`。详情滑入 220ms `cubic-bezier(.32,.72,0,1)` ＋ 160ms opacity；收藏库 240ms 同曲线；遮罩 200ms opacity；控件底色 120ms。
 - 分类 chip 选中板（2026-12-22）：单一高亮块（`.category-thumb`，`--line` 底＋`--line2` 边）在 chip 间滑动，只动 `transform`，280ms `cubic-bezier(.32,.72,0,1)`；前缘先走（途中 88%）、后缘跟进（途中 38%），横向拉伸封顶 112%，途中高度压到 94%，落位复原；高亮块盖在 chip 底板之上、文字之下（chip 行 `isolation: isolate`），选中分类无对应 chip 时隐藏；中途改选从当前帧接管；筛选内容仍立即切换。
 - 收藏星标点按反馈（2026-12-22）：弹簧，只动 `transform`；刚度 1024、阻尼 28.8、质量 1（ω=32、ζ≈0.45），28 点采样、320ms 收敛；收藏从 1 压到 0.8 回弹（峰值约 1.04）；取消收藏压到 0.9 回弹（峰值约 1.02）；连点从当前帧接管。
-- wordmark 常驻信号扫光（2026-12-22 用户裁定）：同字 `aria-hidden` 高光层，白单带 105°／宽约字宽 35%／软边／glow 0；待机峰值白 70%，待机 7s 一趟 0.9s 匀速（linear）；刷新中（`refreshStage` 非空）1.8s/趟连续；刷新成功峰值 100% 闪一趟后回待机（`animationend` 收尾）；页面不可见或覆盖层（详情、收藏库）打开时暂停；不做 hover。只此层允许 `background-position` 绘制动画（限 wordmark 包围盒），其余仍只动 `transform` / `opacity`；reduced-motion 不降级。刻意保留：命中十三·补「无输入自转的循环」一条，判为状态灯（待机心跳／刷新扫描／完成确认）；回退条件：出现彩色或 glow、待机间隔 <4s、与刷新状态脱钩。
+- wordmark 常驻信号扫光（2026-12-22 用户裁定；同日二次调参）：底字 `--ink2`，同字 `aria-hidden` 高光层，绿单带（`--green #3fb950`，用户裁定由白改绿）105°／宽约字宽 45%／软边／glow 0；待机峰值 70% 不透明度，待机 4s 一趟 1.1s 匀速（linear）；刷新中（`refreshStage` 非空）1.8s/趟连续；刷新成功峰值 100% 闪一趟后回待机（`animationend` 收尾）；页面不可见或覆盖层（详情、收藏库）打开时暂停；不做 hover。只此层允许 `background-position` 绘制动画（限 wordmark 包围盒），其余仍只动 `transform` / `opacity`；reduced-motion 不降级。刻意保留：命中十三·补「无输入自转的循环」一条，判为状态灯（待机心跳／刷新扫描／完成确认）；回退条件：出现绿色以外的彩色、出现 glow、待机周期 <3s（4s 为新底线，用户 2026-12-22 反馈「太低调、像看流星」后裁定）、与刷新状态脱钩。
 - `prefers-reduced-motion: reduce`：位移取消，退化 120ms 淡入淡出；spinner 放慢至 1.6s；控件底色无过渡；chip 高亮块直接跳位；星标不缩放。
 - 不新增装饰性循环动画与 hover 位移弹跳；切分类立即生效。唯一登记例外是 wordmark 信号扫光（见上）。
 
@@ -75,6 +75,7 @@
 - 2026-12-22（追加）：分类 chip 选中板滑动＋收藏星标弹簧点按反馈（做法参考 React Bits 的 Rubber Segment 与 Pulse Heart，vanilla 实现，不装依赖）。
 - 2026-12-22（追加）：Product Hunt 频道名缩为 `Prod launches`（标签 `PH · Prod launches`）；详情初始焦点从返回键改为 H1 标题（去焦点描边）；从收藏库打开的详情返回后自动重开收藏库。
 - 2026-12-22（追加）：wordmark 常驻信号扫光（待机心跳＋刷新扫描＋完成确认）；「只动 transform/opacity」「不新增装饰性循环动画」两条对 wordmark 高光层开例外，reduced-motion 不降级。
+- 2026-12-22（追加）：用户反馈扫光太淡太稀；底字 `--ink` → `--ink2`，待机 7s/0.9s → 4s/1.1s，带宽 35% → 45%（峰值 70%／100%、刷新 1.8s/趟、暂停项不变）；回退线改为待机周期 <3s。同日用户再定：扫光由白改绿（`--green #3fb950`），绿色职责表加 wordmark 信号扫光带。
 
 ## 未确认项
 
