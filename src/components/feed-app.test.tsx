@@ -125,3 +125,104 @@ describe("FeedApp favorites round-trip", () => {
     expect(sheet).toHaveAttribute("data-open", "true");
   });
 });
+
+describe("FeedApp wordmark signal sweep", () => {
+  it("exposes one accessible name and pauses while detail or favorites cover it", () => {
+    const { container } = render(<FeedApp />);
+    const wordmark = container.querySelector(".wordmark") as HTMLElement;
+
+    expect(screen.getByRole("heading", { level: 1, name: "preddit" })).toBe(wordmark);
+    expect(wordmark.querySelector(".wordmark-sheen")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    expect(wordmark).toHaveAttribute("data-motion", "idle");
+    expect(wordmark).not.toHaveAttribute("data-paused");
+
+    fireEvent.click(container.querySelector(".post-list h2 a") as HTMLElement);
+    expect(wordmark).toHaveAttribute("data-paused", "true");
+
+    pressBack();
+    expect(wordmark).not.toHaveAttribute("data-paused");
+
+    fireEvent.click(screen.getByRole("button", { name: /打开收藏库/ }));
+    expect(wordmark).toHaveAttribute("data-paused", "true");
+
+    fireEvent.click(
+      (container.querySelector(".sheet-header .icon-button") as HTMLElement),
+    );
+    expect(wordmark).not.toHaveAttribute("data-paused");
+  });
+
+  it("pauses while the page is hidden and resumes when visible again", () => {
+    const { container } = render(<FeedApp />);
+    const wordmark = container.querySelector(".wordmark") as HTMLElement;
+
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      value: "hidden",
+    });
+    try {
+      act(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      expect(wordmark).toHaveAttribute("data-paused", "true");
+
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        value: "visible",
+      });
+      act(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      expect(wordmark).not.toHaveAttribute("data-paused");
+    } finally {
+      Reflect.deleteProperty(document, "visibilityState");
+    }
+  });
+
+  it("drives idle, scanning and done states around refresh outcomes", async () => {
+    let resolveFetch: ((value: unknown) => void) | undefined;
+    const fetchMock = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const { container } = render(<FeedApp />);
+    const wordmark = container.querySelector(".wordmark") as HTMLElement;
+    const sheen = wordmark.querySelector(".wordmark-sheen") as HTMLElement;
+    expect(wordmark).toHaveAttribute("data-motion", "idle");
+
+    fireEvent.click(screen.getByRole("button", { name: "刷新内容" }));
+    expect(wordmark).toHaveAttribute("data-motion", "scanning");
+
+    await act(async () => {
+      resolveFetch?.({ ok: true, status: 200, json: async () => feed });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(wordmark).toHaveAttribute("data-motion", "done");
+
+    act(() => {
+      const animationEnd = new Event("animationend", { bubbles: true });
+      Object.defineProperty(animationEnd, "animationName", {
+        value: "wordmark-sheen-flash",
+      });
+      sheen.dispatchEvent(animationEnd);
+    });
+    expect(wordmark).toHaveAttribute("data-motion", "idle");
+
+    fireEvent.click(screen.getByRole("button", { name: "刷新内容" }));
+    expect(wordmark).toHaveAttribute("data-motion", "scanning");
+    await act(async () => {
+      resolveFetch?.({
+        ok: false,
+        status: 502,
+        json: async () => ({ error: "翻译服务暂时不可用", code: "TRANSLATION_FAILED" }),
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(wordmark).toHaveAttribute("data-motion", "idle");
+  });
+});

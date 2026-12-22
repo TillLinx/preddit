@@ -242,6 +242,15 @@ The core workflow is manual refresh rather than scheduled reports:
 - Released 2026-12-22: `https://preddit-nu2ft8m8f-tilllind-s-projects.vercel.app`, aliased to https://preddit-indol.vercel.app; source commit `2e67fdb` on `origin/main`. Post-deploy checks: home 200 with SSR skeleton and no misleading empty text; `sw.js?v=8` serves `preddit-shell-v8`; deployed CSS chunk contains `.category-thumb` and `.detail-article h1:focus{outline:none}`; deployed JS chunk contains `Prod launches`; unauthenticated `POST /api/collect` and `GET /api/hn-link/hn_1` return 401; authenticated `POST /api/refresh` (merged-path body with `seenIds`) returned 200 in 41.3s with `translationStatus: "translated"`, cache version `2026-12-20-signal-v2:deepseek-v4.1-flash-1214`, 20 items from hackernews/techcrunch/github/producthunt. Note for future checks: an empty `{}` refresh body falls into the legacy HN path and fails with 502 `TRANSLATION_FAILED` ("Translation accepts at most 25 posts"); the app always sends `seenIds`.
 - Not done: iOS 真机 Safari 的焦点行为未实测。
 
+## Wordmark signal sweep — 2026-12-22
+
+- 契约先行：`DESIGN.md` 动效节登记「wordmark 常驻信号扫光」：待机 7s/趟 0.9s 匀速、峰值白 70%；刷新中（`refreshStage` 非空）1.8s/趟；刷新成功 0.9s 峰值 100% 闪一趟后回待机（`animationend` 收尾）；页面不可见或覆盖层（详情、收藏库）打开时暂停；不做 hover；只此层允许 `background-position` 绘制动画；reduced-motion 不降级（用户裁定）；刻意保留 tell 与回退条件已写。
+- 实现：`feed-app.tsx` 给 `<h1 className="wordmark">` 叠 `<span className="wordmark-sheen" aria-hidden="true">preddit</span>`；`data-motion=idle|scanning|done` 由 `refreshStage` / `wordmarkFlash` 派生；`data-paused=true` 由 `pageHidden || activePost !== null || favoritesOpen` 派生；刷新成功调用 `flashWordmark()`，done 由高光层的原生 `animationend`（`wordmark-sheen-flash`）收尾，1600ms 暂停感知兜底计时器（暂停时每 400ms 重排，不在暂停中清除）；`visibilitychange` 维护 `pageHidden`。`globals.css`：`.wordmark-sheen` 用 `-webkit-background-clip: text` + 透明填充 + 300% 背景上 105° 软边白带，三条 keyframes（idle 7s／scan 1.8s／flash 0.9s）；h1 尺寸、字重、`--ink` 基色不变，祖先无 transform／will-change。
+- 测试：`feed-app.test.tsx` 新增 3 例（可访问名仅一个 preddit ＋ 详情/收藏库打开暂停、关闭恢复；`visibilitychange` 运行时切换 hidden/visible；刷新成功 idle→scanning→done→「animationend」→idle，刷新失败回 idle 不闪）。
+- Verification: `npx vitest run` 30 files / 163 tests passed；`npx tsc --noEmit`；`npm run lint -- --max-warnings=0`；`npm run build`。Local production build + headless Edge CDP（1440×900 与 390×844、mock feed）：首轮 9 项断言（`results-4.json`、`wordmark-*.png`）＋顾问复核后复验 8 项（`results-5.json`）全过：h1 与 sheen 同框 22px／--ink、高光层 `aria-hidden`、idle 7s linear、scan 1.8s、done 0.9s 后经 animationend 约 0.9s 自动回 idle、收藏库与详情打开暂停/关闭恢复、移动端无溢出、无 console 错误；红带调试层确认 `background-clip: text` 绘制正常（带约 2.4 字母宽）。
+- 亮度如实：`--ink #e8ebee` 上 70% 白约占 +16 级、done 100% 约 +23 级（顾问预设「常驻感靠节拍不靠幅度」；顾问复核不建议调，封顶已到）。
+- Not done: iOS 真机 Safari 观感未实测（吸顶栏 backdrop-filter 叠 background-clip:text 的 WebKit 已知风险；翻车则退 B 逐字 opacity 方案）。
+
 ## Known limitations and risks
 
 - Reddit RSS is deliberately inactive because Vercel cannot reliably fetch it. Reddit community coverage will not return until an approved API provider is implemented.

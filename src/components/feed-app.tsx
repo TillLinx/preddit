@@ -96,10 +96,66 @@ export function FeedApp({
   const [activePost, setActivePost] = useState<FeedItem | null>(null);
   const [volatileFeed, setVolatileFeed] = useState<FeedResponse | null>(null);
   const [refreshStage, setRefreshStage] = useState<RefreshStage | null>(null);
+  const [wordmarkFlash, setWordmarkFlash] = useState(false);
+  const [pageHidden, setPageHidden] = useState(false);
   const favoritesTriggerRef = useRef<HTMLButtonElement>(null);
   const returnToFavoritesRef = useRef(false);
+  const wordmarkFlashTimer = useRef<number | null>(null);
+  const wordmarkPausedRef = useRef(false);
+  const wordmarkSheenRef = useRef<HTMLSpanElement>(null);
   const favorites = useFavorites();
   const closeFavorites = useCallback(() => setFavoritesOpen(false), []);
+  const finishWordmarkFlash = useCallback(() => {
+    setWordmarkFlash(false);
+    if (wordmarkFlashTimer.current !== null) {
+      window.clearTimeout(wordmarkFlashTimer.current);
+      wordmarkFlashTimer.current = null;
+    }
+  }, []);
+  const flashWordmark = useCallback(() => {
+    setWordmarkFlash(true);
+    if (wordmarkFlashTimer.current !== null) {
+      window.clearTimeout(wordmarkFlashTimer.current);
+    }
+    const arm = (delay: number) => {
+      wordmarkFlashTimer.current = window.setTimeout(() => {
+        if (wordmarkPausedRef.current) {
+          arm(400);
+          return;
+        }
+        finishWordmarkFlash();
+      }, delay);
+    };
+    arm(1600);
+  }, [finishWordmarkFlash]);
+
+  useEffect(() => {
+    const sheen = wordmarkSheenRef.current;
+    if (!sheen) return;
+    const onAnimationEnd = (event: AnimationEvent) => {
+      if (event.animationName === "wordmark-sheen-flash") {
+        finishWordmarkFlash();
+      }
+    };
+    sheen.addEventListener("animationend", onAnimationEnd);
+    return () => sheen.removeEventListener("animationend", onAnimationEnd);
+  }, [finishWordmarkFlash]);
+
+  useEffect(
+    () => () => {
+      if (wordmarkFlashTimer.current !== null) {
+        window.clearTimeout(wordmarkFlashTimer.current);
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const update = () => setPageHidden(document.visibilityState === "hidden");
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, []);
   const feedSnapshot = useLocalStorage(FEED_STORAGE_KEY);
   const storedAccessCode = useLocalStorage(ACCESS_CODE_STORAGE_KEY);
   const persistedFeed = useMemo(
@@ -233,6 +289,7 @@ export function FeedApp({
       }
       setRefreshStage(null);
       setLoadState("idle");
+      flashWordmark();
     } catch (caught) {
       setError({
         code: "REFRESH_FAILED",
@@ -309,12 +366,33 @@ export function FeedApp({
     }
   }, []);
 
+  const wordmarkMode =
+    refreshStage !== null ? "scanning" : wordmarkFlash ? "done" : "idle";
+  const wordmarkPaused = pageHidden || activePost !== null || favoritesOpen;
+
+  useEffect(() => {
+    wordmarkPausedRef.current = wordmarkPaused;
+  }, [wordmarkPaused]);
+
   return (
     <>
       <main className="feed-shell" inert={activePost !== null}>
       <header className="feed-header">
         <div className="feed-brand">
-          <h1>preddit</h1>
+          <h1
+            className="wordmark"
+            data-motion={wordmarkMode}
+            data-paused={wordmarkPaused ? "true" : undefined}
+          >
+            preddit
+            <span
+              ref={wordmarkSheenRef}
+              className="wordmark-sheen"
+              aria-hidden="true"
+            >
+              preddit
+            </span>
+          </h1>
         </div>
 
         <div className="header-actions">

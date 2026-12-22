@@ -52,8 +52,9 @@
 - 只动 `transform` / `opacity`。详情滑入 220ms `cubic-bezier(.32,.72,0,1)` ＋ 160ms opacity；收藏库 240ms 同曲线；遮罩 200ms opacity；控件底色 120ms。
 - 分类 chip 选中板（2026-12-22）：单一高亮块（`.category-thumb`，`--line` 底＋`--line2` 边）在 chip 间滑动，只动 `transform`，280ms `cubic-bezier(.32,.72,0,1)`；前缘先走（途中 88%）、后缘跟进（途中 38%），横向拉伸封顶 112%，途中高度压到 94%，落位复原；高亮块盖在 chip 底板之上、文字之下（chip 行 `isolation: isolate`），选中分类无对应 chip 时隐藏；中途改选从当前帧接管；筛选内容仍立即切换。
 - 收藏星标点按反馈（2026-12-22）：弹簧，只动 `transform`；刚度 1024、阻尼 28.8、质量 1（ω=32、ζ≈0.45），28 点采样、320ms 收敛；收藏从 1 压到 0.8 回弹（峰值约 1.04）；取消收藏压到 0.9 回弹（峰值约 1.02）；连点从当前帧接管。
+- wordmark 常驻信号扫光（2026-12-22 用户裁定）：同字 `aria-hidden` 高光层，白单带 105°／宽约字宽 35%／软边／glow 0；待机峰值白 70%，待机 7s 一趟 0.9s 匀速（linear）；刷新中（`refreshStage` 非空）1.8s/趟连续；刷新成功峰值 100% 闪一趟后回待机（`animationend` 收尾）；页面不可见或覆盖层（详情、收藏库）打开时暂停；不做 hover。只此层允许 `background-position` 绘制动画（限 wordmark 包围盒），其余仍只动 `transform` / `opacity`；reduced-motion 不降级。刻意保留：命中十三·补「无输入自转的循环」一条，判为状态灯（待机心跳／刷新扫描／完成确认）；回退条件：出现彩色或 glow、待机间隔 <4s、与刷新状态脱钩。
 - `prefers-reduced-motion: reduce`：位移取消，退化 120ms 淡入淡出；spinner 放慢至 1.6s；控件底色无过渡；chip 高亮块直接跳位；星标不缩放。
-- 不新增装饰性循环动画与 hover 位移弹跳；切分类立即生效。
+- 不新增装饰性循环动画与 hover 位移弹跳；切分类立即生效。唯一登记例外是 wordmark 信号扫光（见上）。
 
 ## 已批准保留项
 
@@ -73,6 +74,7 @@
 
 - 2026-12-22（追加）：分类 chip 选中板滑动＋收藏星标弹簧点按反馈（做法参考 React Bits 的 Rubber Segment 与 Pulse Heart，vanilla 实现，不装依赖）。
 - 2026-12-22（追加）：Product Hunt 频道名缩为 `Prod launches`（标签 `PH · Prod launches`）；详情初始焦点从返回键改为 H1 标题（去焦点描边）；从收藏库打开的详情返回后自动重开收藏库。
+- 2026-12-22（追加）：wordmark 常驻信号扫光（待机心跳＋刷新扫描＋完成确认）；「只动 transform/opacity」「不新增装饰性循环动画」两条对 wordmark 高光层开例外，reduced-motion 不降级。
 
 ## 未确认项
 
