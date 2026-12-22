@@ -97,6 +97,7 @@ export function FeedApp({
   const [volatileFeed, setVolatileFeed] = useState<FeedResponse | null>(null);
   const [refreshStage, setRefreshStage] = useState<RefreshStage | null>(null);
   const favoritesTriggerRef = useRef<HTMLButtonElement>(null);
+  const returnToFavoritesRef = useRef(false);
   const favorites = useFavorites();
   const closeFavorites = useCallback(() => setFavoritesOpen(false), []);
   const feedSnapshot = useLocalStorage(FEED_STORAGE_KEY);
@@ -258,7 +259,8 @@ export function FeedApp({
     [favorites, feed],
   );
 
-  const openPost = useCallback((item: FeedItem) => {
+  const openPost = useCallback((item: FeedItem, fromFavorites = false) => {
+    returnToFavoritesRef.current = fromFavorites;
     setFavoritesOpen(false);
     setActivePost(item);
     window.history.pushState(
@@ -267,6 +269,11 @@ export function FeedApp({
       `/post/${encodeURIComponent(item.id)}`,
     );
   }, []);
+
+  const openFavoritePost = useCallback(
+    (item: FeedItem) => openPost(item, true),
+    [openPost],
+  );
 
   const closeActivePost = useCallback(() => {
     if (activePost) window.history.back();
@@ -280,6 +287,10 @@ export function FeedApp({
           : null;
       setActivePost(postId ? findLocalPost(postId) : null);
       setCategory(parseCategorySearch(window.location.search));
+      if (!postId && returnToFavoritesRef.current) {
+        returnToFavoritesRef.current = false;
+        setFavoritesOpen(true);
+      }
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
@@ -461,7 +472,7 @@ export function FeedApp({
         favorites={favorites}
         open={favoritesOpen}
         onClose={closeFavorites}
-        onOpenPost={openPost}
+        onOpenPost={openFavoritePost}
         triggerRef={favoritesTriggerRef}
       />
       </main>

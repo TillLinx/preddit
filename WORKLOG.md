@@ -82,7 +82,7 @@ The core workflow is manual refresh rather than scheduled reports:
 - The favorites count is a bare cyan number at the star corner, not a filled badge.
 - Post-detail and favorites star controls use the same dark-blue key material as the feed actions.
 - Detail-page Chinese body text is 13px.
-- Product Hunt source tags use `PH · Product launches` for compact scanning; the outbound action continues to use the full `Product Hunt` name.
+- Product Hunt source tags use `PH · Prod launches` for compact scanning; the outbound action continues to use the full `Product Hunt` name.
 - `入选依据` has a normal blank-line gap unless it immediately follows `创业信号`, where the established compact spacing is retained.
 - When refresh fails, the header refresh action becomes retry; there is no duplicate retry button inside the error panel.
 - Detail routes use one declarative horizontal entry transition when motion is allowed; reduced-motion clients immediately reset the horizontal transform, and the existing return direction is retained. Feed and favorites entries start that transition from a local detail layer rather than waiting for the dynamic route; direct detail URLs retain the standalone route.
@@ -222,6 +222,24 @@ The core workflow is manual refresh rather than scheduled reports:
 - Follow-up fixes from real-phone feedback (deployed 2026-12-22): reading paragraphs justified (`text-align: justify; text-justify: inter-ideograph`; `text-justify` is ignored by Safari, harmless) on briefing body, post summaries, and detail summary/signal/body/discussion/evidence; "原帖摘要" foreign source excerpt and untranslated fallback text (`.is-raw` on post list summary and detail body) stay left-aligned; headings, tags and buttons untouched. Source tag abbreviations: GitHub→GH, TechCrunch→TC, Product Hunt→PH (detail outbound button still uses the full name). `.post-meta` split into a wrapping left tag group and a right-aligned non-wrapping time (`line-height: 21px`), so long tags no longer push the time onto its own line. `DESIGN.md` updated (justify rule, abbreviations, lucide-react registered with 6 icons); `AGENTS.md` visual contract points to the Personal-System baseline as authority. Personal-System `design-system.md` C section gained the justified-text clause and `design-taste.md` recorded the preference.
 - Follow-up verification: `npx vitest run` 25 files / 143 tests passed (label-compression test and raw-fallback class test added); `npm run lint -- --max-warnings=0`; `npm run build`; local 390×844 screenshots (`output/redesign/mobile-home-check.png`, `mobile-meta-check.png`, `mobile-detail-check.png`): computed `text-align: justify` on briefing/summary/detail body, `GH · AI projects` row fits with time at top-right (right edge 374px = content edge), `PH · Product launches` keeps time top-right while the 新发现 badge wraps under the tag group, no horizontal overflow.
 - Follow-up release (first deploy `preddit-fjh8zeka5`, then raw-fallback fix): final `https://preddit-bwjm47yhb-tilllind-s-projects.vercel.app`, aliased to https://preddit-indol.vercel.app. Post-deploy checks on the first deploy: home 200 with SSR skeleton; CSS chunk carries `text-align:justify` and `post-meta-tags`; `sw.js?v=8` serves `preddit-shell-v8`; manifest theme `#0d0f12`; unauthenticated `/api/collect` and `/api/hn-link/hn_1` return 401; authenticated `POST /api/refresh` returned 200 `translated`, cache `2026-12-20-signal-v2:deepseek-v4.1-flash-1214`, 20 items. Checks on the final deploy: home 200 with skeleton, CSS carries `is-raw` as well, sw v8, 401s; authenticated refresh not re-run (same env, verified on the earlier deploy same day).
+
+## Motion polish — 2026-12-22
+
+- 做法参考 Personal-System `knowledge/ai/design-system.md` 十六节（React Bits）的 Rubber Segment 与 Pulse Heart；vanilla 实现，不装依赖（不引入 motion／hugeicons）。
+- 分类 chip 选中板：新增 `.category-thumb` 单一高亮块，`CategoryFilter` 按按钮 offset 测量定位；选中变化时 WAAPI 三关键帧滑动（280ms `cubic-bezier(.32,.72,0,1)`，前缘 88%／后缘 38% 错拍，横向拉伸封顶 112%、途中高度 94%、落位复原）；中途改选从当前帧矩阵接管；`resize` 与 `ResizeObserver` 无动画重定位；reduced motion 直接跳位；选中分类无对应 chip 时隐藏高亮块。高亮块盖在 chip 底板之上、文字之下（`.category-filter` 加 `isolation: isolate`，按钮 `> span` z-index 2），激活 chip 自身边框与底色透明由高亮块承载。筛选内容仍同帧立即切换。
+- 收藏星标点按反馈：`favorite-button` 的星标包进 `.favorite-star` span，收藏成功后在 span 上播放 29 点采样弹簧（刚度 1024、阻尼 28.8、质量 1 → ω=32、ζ≈0.45，320ms）：收藏压到 0.8 回弹峰值约 1.04，取消压到 0.9 回弹约 1.02；只动 transform；连点从当前帧 scale 接管；存储失败回滚不播放；reduced motion 跳过。
+- 新文件：`src/lib/motion.ts`（关键帧纯函数与参数：`buildChipThumbKeyframes` / `buildStarPulseKeyframes` / `prefersReducedMotion`）。`DESIGN.md` 动效节与变更记录已先行登记参数。
+- Verification: `npx vitest run` 28 files / 156 tests passed（新增 motion、category-filter、favorite-button 三个测试文件共 13 个用例）；`npx tsc --noEmit`；`npm run lint -- --max-warnings=0`；`npm run build`。Local production build + headless Edge CDP at 1440×900 and 390×844 with mock feed（最终代码 10 项断言全过，证据在 gitignored `output/motion-check/results-2.json` 与 `*-paused.png` 冻中段截图）：thumb 与激活 chip 对齐误差 ≤0.11px；280ms 三帧全 transform；首帧即过滤内容；星标关键帧 min 0.8 / max 1.0415，取消 min 0.9 / max 1.0207；连点在飞 scale 0.86 接管无跳变（连续帧差 0）；reduced motion 下 chip 零动画直达、星标零动画；移动端横向滚动内滑动正常且页面无横向溢出；无 console 错误。
+- Not done: iOS 真机观感未验证；git commit/push 与 Vercel 部署未执行，等用户指示。
+
+## Detail focus, favorites return, PH label — 2026-12-22
+
+- Product Hunt 标签频道名缩为 `Prod launches`（`PH · Prod launches`）；映射在 `src/lib/posts/sources.ts` 的 `tagChannels`，未映射频道回落原 subreddit；详情外链按钮仍用全名 `Product Hunt`。
+- 详情初始焦点：`PostDetail` 覆盖层打开时聚焦 H1 标题（`tabIndex=-1`，`.detail-article h1:focus { outline: none }`），不再聚焦返回键；修复移动端首次进入详情时返回键被 `:focus-visible` 描出焦点环。键盘 Tab 的 focus-visible 描边不变。
+- 收藏库往返：`FeedApp` 记录详情来源（`returnToFavoritesRef`），从收藏库打开的详情在 popstate 关闭后重新打开收藏库；从信息流打开的不受影响。
+- 契约：`DESIGN.md` 布局（帖子行标签、详情焦点、收藏库重开）与变更记录已更新。
+- Verification: `npx vitest run` 30 files / 160 tests passed（新增 `post-detail.test.tsx` 焦点用例、`feed-app.test.tsx` 收藏库往返 3 用例含前进导航，更新 post-list 标签断言）；`npx tsc --noEmit`；`npm run lint -- --max-warnings=0`；`npm run build`。Local production build + headless Edge CDP（1440×900 与 390×844，mock feed）14 项断言全过（证据在 gitignored `output/motion-check/results-3.json`、`mobile-detail-noring.png`、`mobile-favorites-reopened.png`）：双端标签 `PH · Prod launches`；详情打开 activeElement 为 H1、零 focus-visible 按钮；收藏库打开→进详情→返回→收藏库重开（连续两次）、从信息流打开返回不重开；关闭收藏库正常；键盘 Tab 描边仍在；无 console 错误。
+- Not done: iOS 真机 Safari 的焦点行为未实测；git commit/push 与 Vercel 部署未执行，等用户指示。
 
 ## Known limitations and risks
 

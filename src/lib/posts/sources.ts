@@ -17,13 +17,16 @@ const tagNames: Partial<Record<RedditPostSource, string>> = {
   techcrunch: "TC",
 };
 
+const tagChannels: Partial<Record<RedditPostSource, Record<string, string>>> = {
+  producthunt: { "Product launches": "Prod launches" },
+};
+
 export const sourceLabel = (post: RedditPost): string => {
   if (post.source === "hackernews") return post.subreddit;
   if (post.source === "rss" || post.source === "api") {
     return `r/${post.subreddit}`;
   }
   const displayName = tagNames[post.source] ?? sourceName(post.source);
-  return post.subreddit
-    ? `${displayName} · ${post.subreddit}`
-    : displayName;
+  const channel = tagChannels[post.source]?.[post.subreddit] ?? post.subreddit;
+  return channel ? `${displayName} · ${channel}` : displayName;
 };

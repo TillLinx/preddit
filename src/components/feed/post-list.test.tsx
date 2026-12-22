@@ -63,7 +63,8 @@ describe("PostList", () => {
       />,
     );
 
-    expect(screen.getByText("PH · Product launches")).toBeInTheDocument();
+    expect(screen.getByText("PH · Prod launches")).toBeInTheDocument();
+    expect(screen.queryByText("PH · Product launches")).not.toBeInTheDocument();
     expect(screen.queryByText("Product Hunt · Product launches")).not.toBeInTheDocument();
   });
 

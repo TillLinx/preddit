@@ -56,7 +56,7 @@ export function PostDetail({
   const [phase, setPhase] = useState<Phase>("entering");
   const [idbItem, setIdbItem] = useState<FeedItem | null>(null);
   const [idbSettled, setIdbSettled] = useState(false);
-  const backRef = useRef<HTMLButtonElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const closeTimer = useRef<number | null>(null);
 
   const storedItem = useMemo<FeedItem | null>(() => {
@@ -192,7 +192,8 @@ export function PostDetail({
     if (!overlay) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    backRef.current?.focus();
+    // 焦点落在标题，不落在返回键：移动端触摸打开时脚本聚焦按钮会描出焦点环。
+    titleRef.current?.focus({ preventScroll: true });
     return () => {
       document.body.style.overflow = previousOverflow;
     };
@@ -236,7 +237,6 @@ export function PostDetail({
     >
       <header className="detail-bar">
         <button
-          ref={backRef}
           type="button"
           className="icon-button"
           aria-label="返回"
@@ -255,7 +255,9 @@ export function PostDetail({
             <span>{item.author}</span>
             <time dateTime={item.publishedAt}>{formatDate(item.publishedAt)}</time>
           </div>
-          <h1>{item.translation?.titleZh ?? item.title}</h1>
+          <h1 ref={titleRef} tabIndex={-1}>
+            {item.translation?.titleZh ?? item.title}
+          </h1>
           {item.translation?.summaryZh ? (
             <p className="detail-summary">{item.translation.summaryZh}</p>
           ) : null}

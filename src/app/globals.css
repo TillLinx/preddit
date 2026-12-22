@@ -202,6 +202,10 @@ a {
   color: var(--green);
 }
 
+.favorite-star {
+  display: inline-flex;
+}
+
 .favorites-trigger {
   position: relative;
 }
@@ -412,6 +416,8 @@ a {
 /* ── Category chips ────────────────────────────────────────────────── */
 
 .category-filter {
+  position: relative;
+  isolation: isolate;
   display: flex;
   gap: 8px;
   overflow-x: auto;
@@ -424,7 +430,26 @@ a {
   display: none;
 }
 
+.category-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  background: var(--line);
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: 0 50%;
+  will-change: transform;
+}
+
+.category-thumb[data-ready="true"] {
+  opacity: 1;
+}
+
 .category-filter button {
+  position: relative;
   display: inline-flex;
   min-height: 40px;
   flex: 0 0 auto;
@@ -441,14 +466,19 @@ a {
     border-color 120ms ease;
 }
 
+.category-filter button > span {
+  position: relative;
+  z-index: 2;
+}
+
 .category-filter button:hover {
   background: var(--surface2);
   color: var(--ink2);
 }
 
 .category-filter button.is-active {
-  border-color: var(--line2);
-  background: var(--line);
+  border-color: transparent;
+  background: transparent;
   color: var(--ink);
   font-weight: 600;
 }
@@ -894,6 +924,10 @@ a {
   font-weight: 700;
   line-height: 1.3;
   overflow-wrap: anywhere;
+}
+
+.detail-article h1:focus {
+  outline: none;
 }
 
 .detail-summary {
