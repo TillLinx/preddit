@@ -18,7 +18,7 @@ The core workflow is manual refresh rather than scheduled reports:
 
 - Stable production URL: https://preddit-indol.vercel.app
 - Vercel project: `tilllind-s-projects/preddit`
-- Latest production deployment (2026-12-22): `https://preddit-5odlxnpli-tilllind-s-projects.vercel.app`, Ready and aliased to the stable URL. Deployment steps live in `AGENTS.md` → Deployment.
+- Latest production deployment (2026-12-22): `https://preddit-3mbzbom6p-tilllind-s-projects.vercel.app`, Ready and aliased to the stable URL. Deployment steps live in `AGENTS.md` → Deployment.
 - Active production collection sources are Hacker News, TechCrunch RSS, GitHub repository search, and Product Hunt's official GraphQL API.
 - The production home and `sw.js?v=8` returned HTTP 200 after deployment; unauthenticated collection correctly returned HTTP 401.
 - Latest measured end-to-end refresh: about 43 seconds locally on 2026-12-20 (20 items, Alibaba Cloud Bailian `deepseek-v4.1-flash-1214`, `reasoning_effort: high`). Model latency varies.
@@ -250,6 +250,7 @@ The core workflow is manual refresh rather than scheduled reports:
 - Verification: `npx vitest run` 30 files / 163 tests passed；`npx tsc --noEmit`；`npm run lint -- --max-warnings=0`；`npm run build`。Local production build + headless Edge CDP（1440×900 与 390×844、mock feed，三轮合计 24 项断言：`results-4.json` 9、`results-5.json` 8、`results-6.json` 7）：h1 与 sheen 同框 22px、高光层 `aria-hidden`、底字 rgb(194,200,207)、idle 4s linear、绿带 `rgba(63 185 80 / .7)` 50% 处、scan 1.8s、done 0.9s 用 `rgb(63 185 80)` 且经 animationend 回 idle、收藏库与详情打开暂停/关闭恢复、移动端无溢出、无 console 错误；放大冻结帧 `wordmark-tuned-*.png`。
 - 亮度/可读性：首版白叠白在 `--ink` 上仅 +16/+23 级，用户真机反馈「太低调、像看流星」；按顾问复核调参（底字 `--ink2`、待机 4s／1.1s、带宽 45%、刷光改 `--green` 70%／100%，峰值 70% 不提以保留待机与完成幅度差）。
 - Released 2026-12-22: `https://preddit-5odlxnpli-tilllind-s-projects.vercel.app`, aliased to https://preddit-indol.vercel.app; source commit `e1d4d95` on `origin/main`. Post-deploy checks: home 200 with SSR skeleton and no misleading empty text; `sw.js?v=8` serves `preddit-shell-v8`; deployed CSS carries `.wordmark-sheen` and `wordmark-sheen-idle/scan/flash`; deployed JS chunk carries `wordmark-sheen-flash`; unauthenticated `POST /api/collect`, `GET /api/hn-link/hn_1`, `POST /api/refresh` return 401; authenticated `POST /api/refresh` (merged-path body) returned 200 in 34.8s with `translationStatus: "translated"`, cache version `2026-12-20-signal-v2:deepseek-v4.1-flash-1214`, 20 items from hackernews/techcrunch/github/producthunt.
+- Released 2026-12-22 (tune, 绿带版): `https://preddit-3mbzbom6p-tilllind-s-projects.vercel.app`, aliased to https://preddit-indol.vercel.app; source commit `ab08fb9` on `origin/main`. Post-deploy checks: home 200 with SSR skeleton and no misleading empty text; `sw.js?v=8` serves `preddit-shell-v8`; deployed CSS carries `--ink2` wordmark color, `#3fb950b3` green band, `42.5%–57.5%` stops and `72.5%` idle hold on a 4s cycle; unauthenticated `POST /api/collect`, `GET /api/hn-link/hn_1`, `POST /api/refresh` return 401; authenticated `POST /api/refresh` (merged-path body) returned 200 in 34.5s with `translationStatus: "translated"`, cache version `2026-12-20-signal-v2:deepseek-v4.1-flash-1214`, 20 items from hackernews/techcrunch/github/producthunt.
 - Not done: 调参后 iPhone 真机复看未做（首版已被用户确认在 iPhone Safari 可见、渲染正常）。
 
 ## Known limitations and risks
