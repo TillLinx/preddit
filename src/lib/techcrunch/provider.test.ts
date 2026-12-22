@@ -48,6 +48,18 @@ describe("TechCrunchProvider", () => {
     );
   });
 
+  it("decodes HTML entities in feed titles", async () => {
+    const fetcher = (async () =>
+      new Response(
+        rss("Shouldn&#8217;t &amp; won&#39;t fail", "https://techcrunch.example/entity"),
+        { status: 200, headers: { "Content-Type": "application/rss+xml" } },
+      )) as typeof fetch;
+
+    const result = await new TechCrunchProvider(fetcher).fetchPosts();
+
+    expect(result.posts[0]?.title).toBe("Shouldn’t & won't fail");
+  });
+
   it("surfaces a typed failure when every configured feed is unavailable", async () => {
     const provider = new TechCrunchProvider(
       (async () => new Response("unavailable", { status: 503 })) as typeof fetch,

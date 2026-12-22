@@ -66,4 +66,19 @@ describe("PostList", () => {
     expect(screen.getByText("PH · Product launches")).toBeInTheDocument();
     expect(screen.queryByText("Product Hunt · Product launches")).not.toBeInTheDocument();
   });
+
+  it("compresses long source names in the source tag", () => {
+    render(
+      <PostList
+        items={[
+          { ...item, id: "github_42", source: "github", subreddit: "AI projects" },
+          { ...item, id: "techcrunch_42", source: "techcrunch", subreddit: "Startups" },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText("GH · AI projects")).toBeInTheDocument();
+    expect(screen.getByText("TC · Startups")).toBeInTheDocument();
+    expect(screen.queryByText("GitHub · AI projects")).not.toBeInTheDocument();
+  });
 });

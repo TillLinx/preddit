@@ -1,0 +1,10 @@
+.env*
+minimax-api.txt
+node_modules
+.next
+.vercel
+.git
+output
+.playwright-cli
+test-output.txt
+tsconfig.tsbuildinfo

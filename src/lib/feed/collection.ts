@@ -1,9 +1,11 @@
 import { dedupePosts } from "../posts/dedupe";
 import {
-  operatorSignalSum,
-  signalScores,
-  totalSignalScore,
+  coreOperatorSignalSum,
   hasGenericSignal,
+  signalScores,
+  signalText,
+  stripUrls,
+  totalSignalScore,
 } from "../posts/scoring";
 import type {
   FeedSource,
@@ -61,20 +63,26 @@ interface RankedPost {
   isDecisionRelevant: boolean;
 }
 
-const postText = (post: RedditPost): string => `${post.title}\n${post.body}`;
+const postText = (post: RedditPost): string => signalText(post);
 
 const sourceRelevance = (post: RedditPost): number =>
-  totalSignalScore(postText(post));
+  totalSignalScore(stripUrls(post.title)) * 2 +
+  totalSignalScore(stripUrls(post.body));
 
 export const isDecisionRelevant = (post: RedditPost): boolean => {
   const text = postText(post);
-  if (operatorSignalSum(text) > 0) return true;
+  // GitHub results are already topic-filtered and description-checked upstream.
+  if (post.source === "github") return post.body.trim().length > 0;
+  if (coreOperatorSignalSum(text) > 0) return true;
+  // Generic Ask HN questions without a commercial signal are not operator news.
+  if (/^ask hn\b/i.test(post.title)) return false;
 
-  // AI-only items need at least a concrete description, a product cue, or
-  // meaningful source engagement before they occupy a discovery slot.
+  // AI-only items need a concrete description and a product cue; bare AI
+  // mentions, URL path words, and generic questions do not qualify.
   return (
     signalScores(text).ai > 0 &&
-    (post.body.length >= 60 || hasGenericSignal(text) || (post.sourceScore ?? 0) >= 10)
+    post.body.length >= 80 &&
+    hasGenericSignal(text)
   );
 };
 

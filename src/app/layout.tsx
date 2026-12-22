@@ -15,8 +15,8 @@ export const metadata: Metadata = {
     title: "Preddit",
   },
   icons: {
-    icon: "/icons/icon-192.png?v=5",
-    apple: "/icons/apple-touch-icon.png?v=5",
+    icon: "/icons/icon-192.png?v=6",
+    apple: "/icons/apple-touch-icon.png?v=6",
   },
 };
 
@@ -24,7 +24,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#000000",
+  themeColor: "#0d0f12",
 };
 
 export default function RootLayout({

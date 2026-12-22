@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { GitHubError, GitHubProvider } from "./provider";
 
 describe("GitHubProvider", () => {
-  it("uses the repository search API and normalizes viable projects", async () => {
+  it("searches multiple AI topics in parallel and normalizes viable projects", async () => {
     const fetcher = vi.fn(async (_input: string | URL | Request, init?: RequestInit) => {
       expect(init?.signal).toBeInstanceOf(AbortSignal);
       return Response.json({
@@ -19,6 +19,28 @@ describe("GitHubProvider", () => {
             forks_count: 3,
             owner: { login: "acme" },
           },
+          {
+            id: 44,
+            full_name: "someone/awesome-ai",
+            description: "A curated awesome list of every AI tool.",
+            html_url: "https://github.com/someone/awesome-ai",
+            created_at: "2026-07-20T10:00:00Z",
+            updated_at: "2026-07-21T10:00:00Z",
+            stargazers_count: 900,
+            forks_count: 100,
+            owner: { login: "someone" },
+          },
+          {
+            id: 45,
+            full_name: "tiny/no-description",
+            description: "short",
+            html_url: "https://github.com/tiny/no-description",
+            created_at: "2026-07-20T10:00:00Z",
+            updated_at: "2026-07-21T10:00:00Z",
+            stargazers_count: 500,
+            forks_count: 10,
+            owner: { login: "tiny" },
+          },
           { id: 43, full_name: "ignored", html_url: "javascript:alert(1)" },
         ],
       });
@@ -31,11 +53,17 @@ describe("GitHubProvider", () => {
 
     const result = await provider.fetchPosts();
 
-    const [url, init] = fetcher.mock.calls[0] ?? [];
-    expect(new URL(String(url)).searchParams.get("q")).toBe(
-      "topic:artificial-intelligence created:>=2026-07-07",
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    const queries = fetcher.mock.calls.map(([url]) =>
+      new URL(String(url)).searchParams.get("q"),
     );
-    expect(init?.headers).toMatchObject({ Authorization: "Bearer token" });
+    expect(queries[0]).toBe("topic:artificial-intelligence created:>=2026-07-07");
+    expect(queries).toEqual(
+      expect.arrayContaining(["topic:llm created:>=2026-07-07", "topic:ai-agents created:>=2026-07-07"]),
+    );
+    expect(fetcher.mock.calls[0]?.[1]?.headers).toMatchObject({
+      Authorization: "Bearer token",
+    });
     expect(result.posts).toEqual([
       expect.objectContaining({
         id: "github_42",

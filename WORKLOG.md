@@ -1,6 +1,6 @@
 # Preddit Worklog
 
-Last updated: 2026-07-24 (Asia/Shanghai)
+Last updated: 2026-12-22 (Asia/Shanghai)
 
 ## Product goal
 
@@ -10,7 +10,7 @@ The core workflow is manual refresh rather than scheduled reports:
 
 1. Collect and normalize current items from external sources.
 2. Deduplicate, score, diversify, and mark recent discoveries versus continuing signals.
-3. Reuse device-local translations by source-text fingerprint; send only cache misses to MiniMax.
+3. Reuse device-local translations by source-text fingerprint; send only cache misses to the translation model (Alibaba Cloud Bailian / DashScope).
 4. Generate or reuse one cross-post Chinese briefing.
 5. Save the latest feed, translation cache, seen IDs, refresh time, access code, and favorites on the user's device.
 
@@ -18,13 +18,13 @@ The core workflow is manual refresh rather than scheduled reports:
 
 - Stable production URL: https://preddit-indol.vercel.app
 - Vercel project: `tilllind-s-projects/preddit`
-- Latest production deployment: `dpl_72N6ePBJDCWQdtvtNwbCTL5BwWno` is Ready and aliased to the stable URL.
+- Latest production deployment (2026-12-22): `https://preddit-fjh8zeka5-tilllind-s-projects.vercel.app`, Ready and aliased to the stable URL. Deployment steps live in `AGENTS.md` → Deployment.
 - Active production collection sources are Hacker News, TechCrunch RSS, GitHub repository search, and Product Hunt's official GraphQL API.
-- The production home and `sw.js?v=7` returned HTTP 200 after deployment; unauthenticated collection correctly returned HTTP 401.
-- Latest measured end-to-end refresh after optimization: about 48 seconds. MiniMax latency varies.
+- The production home and `sw.js?v=8` returned HTTP 200 after deployment; unauthenticated collection correctly returned HTTP 401.
+- Latest measured end-to-end refresh: about 43 seconds locally on 2026-12-20 (20 items, Alibaba Cloud Bailian `deepseek-v4.1-flash-1214`, `reasoning_effort: high`). Model latency varies.
 - Vercel refresh route: Node.js runtime, dynamic, `maxDuration = 240`.
 - Production refresh is protected by `PREDDIT_ACCESS_CODE`. Never commit or print its value.
-- MiniMax API key is server-only. Never expose it to the browser or commit its value.
+- Alibaba Cloud Bailian (DashScope) API key is server-only. Never expose it to the browser or commit its value.
 
 ## Current implementation
 
@@ -43,27 +43,28 @@ The core workflow is manual refresh rather than scheduled reports:
 
 ### Translation and briefing
 
-- MiniMax model is configured through `MINIMAX_MODEL`; the current environment has used `MiniMax-M2.5-highspeed`.
+- Translation and briefing run through Alibaba Cloud Bailian's OpenAI-compatible DashScope endpoint (`https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions`) with `DASHSCOPE_API_KEY` and `DASHSCOPE_MODEL` (default `deepseek-v4.1-flash-1214`). Every request sends `reasoning_effort` (default `high`; override with `DASHSCOPE_REASONING_EFFORT`, set `off`/`none` to omit for models without support); thinking tokens count against `max_completion_tokens`. Swapping the model only requires editing `DASHSCOPE_MODEL` and redeploying with the same key; the cache version includes the model name so the next refresh retranslates once. Cache versions are `${TRANSLATION_PROMPT_VERSION}:${DASHSCOPE_MODEL}` (current: `2026-12-20-signal-v2:deepseek-v4.1-flash-1214`).
 - Posts are translated in chunks of 3 with up to 5 requests running concurrently.
 - The translation prompt treats source content as untrusted data, preserves names/numbers/URLs, prohibits invented facts, and requests Chinese title, body, summary, idea signal, evidence, signal strength (`strong`/`watch`/`context`), and category.
 - JSON responses are schema-validated, IDs must correspond exactly, Markdown fences and small surrounding commentary are tolerated, and invalid chunks are retried/split into smaller chunks.
 - Translation ID validation accepts the safe provider-namespaced IDs used by Hacker News, TechCrunch, GitHub, and Product Hunt. It no longer rejects every newly added non-HN source before a MiniMax request is made.
-- After cache-miss translations finish, MiniMax receives bounded Chinese summaries, evidence, categories, and source labels for one global briefing. Cached raw source bodies are not sent again for briefing synthesis.
-- The briefing has a separate 25-second request deadline. If it times out or returns invalid structure, the app returns a conservative briefing assembled from verified per-post summaries instead of failing the entire refresh.
+- After cache-miss translations finish, the translation model receives bounded Chinese summaries, evidence, categories, and source labels for one global briefing. Cached raw source bodies are not sent again for briefing synthesis.
+- The briefing has a separate 60-second request deadline. If it times out or returns invalid structure, the app returns a conservative briefing assembled from verified per-post summaries instead of failing the entire refresh.
+- The briefing prompt asks for at most 600 characters in complete sentences. The server accepts up to 1,000 characters and only trims beyond that, cutting at the last complete sentence boundary (or appending an ellipsis when no boundary exists) instead of slicing at 300 characters.
 - Accuracy is more important than minimizing latency. Do not remove source-grounding, ID validation, or the second-stage briefing without discussing the tradeoff.
 - The browser persists up to 180 validated translation entries for 30 days and up to 400 seen IDs. A translation cache key includes prompt/model version plus source, ID, channel, permalink, title, and body, but excludes ranking/engagement metadata and `updatedAt`; ranking movement or a new comment count does not force retranslation.
-- The client sends only cache entries applicable to the newly collected set. If all selected source text is unchanged and the set is the same in a different order, the cached briefing is reused with zero MiniMax calls. If only part of the feed changed, MiniMax receives raw text only for cache misses plus a bounded Chinese-summary briefing context. Invalid, malformed, duplicate, mismatched, stale, or oversized cache input is ignored rather than trusted.
+- The client sends only cache entries applicable to the newly collected set. If all selected source text is unchanged and the set is the same in a different order, the cached briefing is reused with zero model calls. If only part of the feed changed, MiniMax receives raw text only for cache misses plus a bounded Chinese-summary briefing context. Invalid, malformed, duplicate, mismatched, stale, or oversized cache input is ignored rather than trusted.
 
 ### PWA and local data
 
 - The app has a web manifest, generated icons, Apple touch icon, and service worker.
 - Feed data is persisted in `localStorage` (primary) with an IndexedDB fallback (`preddit` database, `feed` object store) for quota-exceeded devices. Legacy `preddit:feed:v1` keys are migrated to the current `v2` key on first load and removed after successful migration.
-- Current service-worker cache name: `preddit-shell-v7`. Static CSS, JavaScript, and image requests can use only their own cached response; only document navigations may receive the offline HTML fallback. Increment it when shell caching behavior or critical visual assets need forced refresh.
+- Current service-worker cache name: `preddit-shell-v8`. Hashed `/_next/static/*` and `/icons/*` assets are cache-first; documents and other same-origin GETs stay network-first with offline cache fallback; `_rsc` requests bypass the worker. Only document navigations may receive the offline HTML fallback; a static asset failure never returns HTML. Increment the cache name when shell caching behavior or critical visual assets need forced refresh.
 - Generated PWA, Apple touch, and maskable icon assets use the current black/cyan palette. Their manifest URLs include `v=5` so installed clients request the refreshed icon files.
 - Latest feed, refresh time, favorites, optional access code, translation cache, and seen-ID history are stored in browser `localStorage`; IndexedDB serves as a secondary feed store when `localStorage` is full; there is no application database and no cross-device sync.
 - Clearing Safari website data removes local feed/favorite data.
 - Favorites use one consistent star icon in detail and library interactions.
-- Hacker News detail pages lazily fetch up to three valid top-level comments in HN's ranked display order and ask MiniMax for a brief Chinese `热门讨论` summary. Results are cached locally per post and do not add work to the main feed refresh.
+- Hacker News detail pages lazily fetch up to three valid top-level comments in HN's ranked display order and ask the translation model for a brief Chinese `热门讨论` summary. Results are cached locally per post and do not add work to the main feed refresh.
 - The selected feed category is encoded in the home URL (for example `/?category=ai_trend`). Returning from a post detail therefore restores both the selected category and the browser history scroll position. Unknown category values safely fall back to `all`.
 - Opening a post from the feed or favorites uses the already-held local post record in an immediate client-side detail layer. It writes `/post/[id]` through the native History API, restores the previous feed state on browser back, and leaves direct detail URLs as standalone routes for reloads and shared links.
 
@@ -173,12 +174,62 @@ The core workflow is manual refresh rather than scheduled reports:
 - CSP `'unsafe-inline'` verified: React hydration works, buttons are interactive.
 - Deployed to Vercel production: `https://preddit-indol.vercel.app`.
 
+## Provider switch — 2026-12-20
+
+### Changes
+
+1. **Translation provider switched to Alibaba Cloud Bailian (DashScope)** — `src/lib/translation/minimax.ts` is replaced by `src/lib/translation/dashscope.ts` (`DashScopeTranslator`, `DashScopeError`). Endpoint: `https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions`. Env vars: `DASHSCOPE_API_KEY` and `DASHSCOPE_MODEL` (`deepseek-v4.1-flash-1214`); every request sends `reasoning_effort: "high"`. Error envelopes `{ error: { code, message } }` are normalized without exposing upstream detail. Response bodies are capped at 256 KiB because non-streaming thinking responses include `reasoning_content`. Briefing timeout raised to 60s, discussion timeout to 30s, discussion output budget to 4096 tokens.
+2. **Briefing truncation fix** — the server no longer slices the briefing `summary_zh` at 300 characters mid-sentence. The prompt asks for at most 600 characters in complete sentences; `boundBriefingSummary` accepts up to 1,000 characters and, if a safety cap is ever hit, cuts at the last sentence boundary (or appends an ellipsis when no boundary exists). Verified live: the 20-item briefing summary was 560 characters and ended with `。`.
+3. **Cache and protocol updates** — `TRANSLATION_PROMPT_VERSION` bumped to `2026-12-20-signal-v2`; default model constant `DEFAULT_DASHSCOPE_MODEL = "deepseek-v4.1-flash-1214"`; collection token signing falls back to `DASHSCOPE_API_KEY`; refresh error code `MINIMAX_FAILED` renamed `TRANSLATION_FAILED`; unconfigured notice reads `翻译服务尚未配置，当前显示原文`.
+4. **Docs and config** — `.env.example`, `README.md`, and this worklog now reference the new provider and env names. `.env.local` was updated locally (gitignored).
+
+### Verification
+
+- Live DashScope probe confirmed `deepseek-v4.1-flash-1214` with `reasoning_effort: "high"` returns HTTP 200 on the pay-as-you-go compatible endpoint.
+- `npx vitest run`: 23 files, 126 tests passed (48 DashScope tests, including long-briefing and sentence-boundary coverage).
+- `npx tsc --noEmit`, `npm run lint -- --max-warnings=0`, and `npm run build` passed.
+- Local `next dev` end-to-end: authenticated `POST /api/refresh` returned HTTP 200 in 42.5s with 20/20 items translated and a 560-character briefing ending with `。`; `GET /api/discussion/hn_48981136` returned HTTP 200 with a 3-comment summary. Local probe used HN and TechCrunch only (`GITHUB_TOKEN` and `PRODUCT_HUNT_TOKEN` are not in local `.env.local`).
+- Production Vercel env vars and deployment: pending user confirmation.
+
+## Performance, UI and content-fetch optimization — 2026-12-20
+
+### Changes
+
+1. **Client runtime slimmed** — removed `motion` (framer-motion) and Tailwind CSS (zero utility usage; `postcss.config.mjs` deleted). Detail slide-in and favorites sheet now use CSS transform/opacity transitions (220ms/240ms `cubic-bezier(.32,.72,0,1)`, reduced-motion falls back to a 120ms fade); closing waits for the transition before history/back. Home page weight dropped from ~245KB to ~205KB gzip (JS+CSS); CSS dropped from 21KB to 15KB raw.
+2. **Navigation and data-path speed** — category filter uses `history.replaceState` (preserves existing `history.state`, adds `predditCategory`) and popstate restores category from the URL; no RSC request per filter click (verified zero network requests). Feed and favorites snapshot parsing is cached per snapshot string; `PostDetail` skips feed parsing when `initialItem` is provided; detail links use `prefetch={false}`; `Intl.DateTimeFormat` is module-level.
+3. **Hydration and direct-route states** — server-rendered shell shows a neutral skeleton until hydrated (no flash of `还没有内容…`); direct `/post/[id]` loads show `正在读取本地内容…`, fall back to IndexedDB when localStorage has no feed, and only show `找不到这篇帖子` after local data is confirmed missing.
+4. **Service worker** — `preddit-shell-v8` (`/sw.js?v=8`): `/_next/static/*` and `/icons/*` cache-first; documents/RSC remain network-first with offline cache fallback; `_rsc` requests bypass the worker so cached router payloads cannot reference stale hashed chunks.
+5. **UI and layout aligned to `DESIGN.md`** — new root `DESIGN.md` records the contract (system sans for reading text, monospace for time/numbers/labels, six-step type scale 11/12/13/15/18/22, 4px spacing, 42rem centered column, 49em measure, no gradients/shadows/blur, motion parameters, preserved approved decisions). Home: one horizontal row of category chips with counts replaces the duplicated three-column signal counters; post rows show source + category + new + time with thin-line separators instead of the decorative timeline. Detail: 22px H1, 15px summary, 13px/1.8 body, flat signal/evidence/discussion blocks with semantic left hairlines, original post summary collapsed in `<details>`, solid sticky bar, Escape closes the overlay, background feed is inert and body scroll is locked.
+6. **Content fetching quality** — TechCrunch RSS titles are HTML-entity decoded (`&#8217;` etc.). GitHub provider runs three topic searches in parallel (`artificial-intelligence`, `llm`, `ai-agents`), requires a description ≥20 chars, and drops `awesome` lists. HN item fetch concurrency 8→12. Signal detection strips URLs before keyword matching (an `openai` path segment no longer counts as AI), weights titles ×2, tightens pain vocabulary, excludes generic Ask HN questions without a commercial signal, and keeps topic-filtered GitHub projects with descriptions.
+7. **External page metadata enrichment (simplified, user-approved)** — after selection, posts with body <160 chars and an eligible external URL get a bounded metadata fetch: `og/meta` title and description (≤200 chars) + article/main first paragraph (≤400 chars), joined into body ≤800 chars. Safeguards: http/https only; private/loopback/link-local/CGNAT/multicast IP rejection including IPv6 and IPv4-mapped forms; DNS validated once and the connection pinned to that address via a custom `lookup` (honors `autoSelectFamily` `all: true`); manual redirects ≤3 with re-validation per hop; 5s per-request timeout, 8s total budget, 192KB body cap, HTML-only; concurrency 4; blocked hosts (HN, GitHub, social/video, Reddit); 1h in-memory cache; failures silent. `/api/hn-link/[id]` server route restores outbound-link repair for stale HN discussion permalinks under CSP `connect-src 'self'`.
+
+### Verification
+
+- `npx vitest run`: 25 files, 139 tests passed (added entity decoding, URL-stripped relevance, Ask HN/GitHub relevance, external-page extraction/SSRF/redirect/pinning, GitHub multi-query).
+- `npx tsc --noEmit`, `npm run lint -- --max-warnings=0`, `npm run build`: passed.
+- Production build served locally + headless Edge CDP: home gzip 245KB→205KB; SSR HTML shows skeleton / detail loading state (no misleading empty/missing text); category click 0 network requests and URL mirrors `?category=`; detail overlay opens with background inert and closes on Escape; favorites sheet toggles visible/hidden with `inert` when closed; no horizontal overflow at 390px; desktop 1440 and mobile 390 screenshots reviewed.
+- Live refresh: HTTP 200 in 54.5s with enrichment enabled; `dyz.io` metadata filled a previously empty HN body; GitHub returned 5 items; TechCrunch titles decoded; math-paper URL false positive and `Intentional Typos` Ask HN excluded; `/api/hn-link/hn_50941287` returned 200 with the external URL and 401 without the access code.
+- Production release (2026-12-20): added `DASHSCOPE_API_KEY`, `DASHSCOPE_MODEL`, `GITHUB_TOKEN` to Vercel Production, removed stale `MINIMAX_API_KEY`/`MINIMAX_MODEL`, deployed with `vercel --prod`. Verified on https://preddit-indol.vercel.app: home 200 with SSR skeleton, `/sw.js?v=8` serves `preddit-shell-v8`, unauthenticated `/api/collect` and `/api/hn-link/...` return 401, authenticated `/api/refresh` returned 200 in 82s with 20/20 translated items and `translationCacheVersion` `2026-12-20-signal-v2:deepseek-v4.1-flash-1214`.
+- Not done: refresh chunk/concurrency tuning (kept 3 posts/chunk, 5 concurrent, `reasoning_effort: "high"` per user setting) — benchmark later. Git commit/push not performed.
+
+## Design system alignment and mobile-app redesign — 2026-12-22
+
+- Contract: `DESIGN.md` rewritten to defer to Personal-System `knowledge/ai/design-system.md` (contract A–H). Deep-blue monochrome HUD skin and pure-black base retired. Tokens now use the baseline nine-step neutral gray (`--bg #0d0f12`, `--surface #161a1f`, `--surface2 #1c2128`, `--line #23282f`, `--line2 #2f353d`, `--ink #e8ebee`, `--ink2 #c2c8cf`, `--mut #8b949e`, `--dim #6b7280`) plus semantic roles: green `#3fb950` (new-discovery badge, strong signal bar/label, new count, active favorite star), amber `#d29922` (watch signal, storage alert), red `#f85149` (error panels), neutral (structure, active chip, context signal, hot-discussion block). User ruling 2026-12-22: gradients, shadows and backdrop blur are allowed; used for the sticky app bar and detail bar (translucent + blur), favorites backdrop blur + sheet shadow, and the briefing card gradient.
+- Tags: source tag is a neutral chip (surface2 + border, 4px/8px padding, 3px radius); category stays plain muted text; new discovery is a green badge with a dot; time is right-aligned mono. Detail meta and favorites list use the same chip.
+- Mobile PWA: sticky blurred app bar with safe-area-top (92% base + blur); briefing card 6px radius; chips 40px min-height (horizontal scroll below 640px, wrap at ≥640px); one column geometry for feed, detail bar, detail article and favorites sheet (42rem, 16px padding <640px / 24px ≥640px, content 624px = 48 full-width chars; old 42rem/40rem/49em mix removed); `html { scrollbar-gutter: stable }` removes the overlay-open horizontal jump; access-code input 18px on narrow screens (iOS zoom); manifest/layout theme color `#0d0f12`; icons regenerated in the new palette (`?v=6`). Signal blocks carry a text level (强 / 观察 / 背景) in addition to color; context bar and evidence rule use `--dim` (≥3:1 on the surfaces); hot-discussion block is a plain neutral card.
+- Verification: `npx vitest run` 25 files / 141 tests passed; `npm run lint -- --max-warnings=0`; `npm run build`; local production build + headless Edge CDP at 1440×900 and 390×844 with mock feed (screenshots in gitignored `output/redesign/`): feed, briefing, rows, detail bar/back button, detail article and favorites sheet all share left edge 401px in both feed and overlay states; chips no longer clip on desktop (`flex-wrap`), tag and badge heights both 21px, sticky header stays at top after scroll, no horizontal overflow at 390px, signal labels render `创业信号 · 强/观察/背景`.
+- Released 2026-12-22: `https://preddit-4y3jsqu7z-tilllind-s-projects.vercel.app`, aliased to https://preddit-indol.vercel.app. Post-deploy checks: home 200 with SSR skeleton and no misleading empty text; `sw.js?v=8` serves `preddit-shell-v8`; manifest theme/background `#0d0f12` with icons `?v=6`; deployed CSS carries `--bg #0d0f12`, backdrop-filter and `#3fb950`; unauthenticated `POST /api/collect` and `GET /api/hn-link/hn_1` return 401; authenticated `POST /api/refresh` returned 200 `translationStatus: "translated"`, cache version `2026-12-20-signal-v2:deepseek-v4.1-flash-1214`, 20 items. Real-device safe-area and iOS focus-zoom behavior are not yet confirmed on a phone.
+- Follow-up fixes from real-phone feedback (deployed 2026-12-22): reading paragraphs justified (`text-align: justify; text-justify: inter-ideograph`) on briefing body, post summaries, and detail summary/signal/body/discussion/evidence; "原帖摘要" foreign source excerpt stays left-aligned; headings, tags and buttons untouched. Source tag abbreviations: GitHub→GH, TechCrunch→TC, Product Hunt→PH (detail outbound button still uses the full name). `.post-meta` split into a wrapping left tag group and a right-aligned non-wrapping time (`line-height: 21px`), so long tags no longer push the time onto its own line. `DESIGN.md` updated (justify rule, abbreviations, lucide-react registered with 6 icons); `AGENTS.md` visual contract points to the Personal-System baseline as authority. Personal-System `design-system.md` C section gained the justified-text clause and `design-taste.md` recorded the preference.
+- Follow-up verification: `npx vitest run` 25 files / 142 tests passed (new label-compression test); `npm run lint -- --max-warnings=0`; `npm run build`; local 390×844 screenshots (`output/redesign/mobile-home-check.png`, `mobile-meta-check.png`, `mobile-detail-check.png`): computed `text-align: justify` on briefing/summary/detail body, `GH · AI projects` row fits with time at top-right (right edge 374px = content edge), `PH · Product launches` keeps time top-right while the 新发现 badge wraps under the tag group, no horizontal overflow.
+- Follow-up release: `https://preddit-fjh8zeka5-tilllind-s-projects.vercel.app`, aliased to https://preddit-indol.vercel.app. Post-deploy checks: home 200 with SSR skeleton; CSS chunk carries `text-align:justify` and `post-meta-tags`; `sw.js?v=8` serves `preddit-shell-v8`; manifest theme `#0d0f12`; unauthenticated `/api/collect` and `/api/hn-link/hn_1` return 401; authenticated `POST /api/refresh` returned 200 `translated`, cache `2026-12-20-signal-v2:deepseek-v4.1-flash-1214`, 20 items.
+
 ## Known limitations and risks
 
 - Reddit RSS is deliberately inactive because Vercel cannot reliably fetch it. Reddit community coverage will not return until an approved API provider is implemented.
 - HN, TechCrunch, and GitHub have different editorial and technical biases. The deterministic score is deliberately conservative but needs periodic calibration against the user's actual saves, clicks, and false positives; it is not a semantic fact-checker.
-- Product Hunt is active through its server-side token. GitHub works without a token but can hit unauthenticated Search API limits; configure a server-side `GITHUB_TOKEN` before relying on it for frequent refreshes.
-- MiniMax latency and structured-output reliability vary. The fallback briefing prevents completed translations from being discarded, but per-post translation failures can still make a refresh fail after bounded retries.
+- Product Hunt is active through its server-side token. GitHub runs three topic searches per refresh without a token and can hit unauthenticated Search API limits (HTTP 403, observed locally); `GITHUB_TOKEN` is now configured in Vercel Production (2026-12-20, from `gh auth token`). Refresh the Vercel value if the gh CLI token is rotated.
+- External page enrichment is best-effort: target sites may return 403 or non-HTML to Vercel egress, and the refresh proceeds with the original title-only body.
+- Translation-model latency and structured-output reliability vary (DeepSeek V4.1 Flash with high reasoning effort took about 43 seconds for a 20-item refresh locally on 2026-12-20). The fallback briefing prevents completed translations from being discarded, but per-post translation failures can still make a refresh fail after bounded retries.
 - Translation reuse is exact-source-text based. Semantically similar posts with different IDs/URLs are still translated independently; title/body/permalink changes invalidate a cached translation, while ranking and engagement changes do not.
 - Refresh remains a synchronous HTTP request. It is acceptable under the current 240-second function budget, but a future durable job/polling architecture may be preferable if sources or item counts grow materially.
 - No server database means saved items do not sync across devices and can be lost with browser storage. This is currently intentional. IndexedDB provides a secondary store for feed data only; translation cache and favorites remain `localStorage`-only.
@@ -200,10 +251,11 @@ The user plans to log into Reddit in the built-in Chrome browser in a future ses
 
 ### Later product work
 
+- **Small UI fixes recorded 2026-12-20 (addressed in the 2026-12-22 redesign):** desktop column geometry is now unified to 42rem (was 42rem/40rem/49em); access-code input is 18px below 640px to prevent iOS focus zoom (still to confirm on a real iPhone).
 - Review several real production refreshes against saved/clicked items, then tune source quotas, quality thresholds, and the new-discovery target from observed relevance and diversity rather than intuition.
-- Add `GITHUB_TOKEN` if GitHub rate limits are observed, and monitor Product Hunt's live contribution and API access before changing its source quota.
-- Evaluate safe, allowlisted external-page metadata extraction only after defining SSRF, redirect, content-size, robots/rights, and latency policies.
-- Evaluate whether a standard MiniMax model improves translation accuracy over highspeed using a fixed bilingual benchmark before changing production.
+- Monitor Product Hunt's live contribution and GitHub token limits (`GITHUB_TOKEN` configured 2026-12-20 from `gh auth token`) before changing source quotas.
+- External-page metadata enrichment is live (simplified, 2026-12-20); expand only after revisiting robots/rights and egress-blocked sites.
+- Evaluate whether another Bailian model improves translation accuracy or latency using a fixed bilingual benchmark before changing production.
 - Consider durable refresh jobs only when synchronous latency becomes materially disruptive.
 - Consider optional encrypted/server sync only if cross-device favorites become important; preserve device-local mode.
 
@@ -214,4 +266,4 @@ The user plans to log into Reddit in the built-in Chrome browser in a future ses
 3. Do not expose `.env.local`, `minimax-api.txt`, Vercel secrets, or the access code.
 4. Treat https://preddit-indol.vercel.app as the stable user-facing address; preview deployment URLs are disposable.
 5. Run relevant tests, TypeScript, lint, and build before production deployment.
-6. After deployment, verify both the production alias and one authenticated `/api/refresh` request.
+6. Follow `AGENTS.md` → Deployment (proxy, env commands, deploy, post-deploy checks) and update this worklog after a release.

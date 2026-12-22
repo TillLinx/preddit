@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { matchesAccessCode } from "@/lib/auth/access-code";
 import { HackerNewsDiscussionProvider } from "@/lib/hacker-news/discussion";
-import { MiniMaxTranslator } from "@/lib/translation/minimax";
+import { DashScopeTranslator } from "@/lib/translation/dashscope";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,7 +31,7 @@ export async function GET(
 
   const { id } = await params;
   const match = /^hn_([1-9][0-9]*)$/.exec(id);
-  if (!match || !process.env.MINIMAX_API_KEY) return emptyResponse();
+  if (!match || !process.env.DASHSCOPE_API_KEY) return emptyResponse();
 
   const comments = await new HackerNewsDiscussionProvider().fetchTopComments(
     Number(match[1]),
@@ -39,9 +39,9 @@ export async function GET(
   if (comments.length === 0) return emptyResponse();
 
   try {
-    const summary = await new MiniMaxTranslator({
-      apiKey: process.env.MINIMAX_API_KEY,
-      model: process.env.MINIMAX_MODEL,
+    const summary = await new DashScopeTranslator({
+      apiKey: process.env.DASHSCOPE_API_KEY,
+      model: process.env.DASHSCOPE_MODEL,
     }).summarizeDiscussion(comments);
     return summary ? NextResponse.json(summary) : emptyResponse();
   } catch {

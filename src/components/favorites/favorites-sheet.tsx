@@ -1,13 +1,11 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Star, X } from "lucide-react";
 import Link from "next/link";
+import { useEffect, useRef, type MouseEvent, type RefObject } from "react";
 
 import { trapFocus } from "@/lib/a11y/focus-trap";
 import { sourceLabel } from "@/lib/posts/sources";
-import { useEffect, useRef, type MouseEvent, type RefObject } from "react";
-
 import type { FeedItem } from "@/lib/feed/refresh";
 import type { SavedPost } from "@/lib/storage/favorites-storage";
 
@@ -33,7 +31,6 @@ export function FavoritesSheet({
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const sheetRef = useRef<HTMLElement>(null);
-  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     if (!open) return;
@@ -57,84 +54,73 @@ export function FavoritesSheet({
   }, [onClose, open, triggerRef]);
 
   return (
-    <AnimatePresence>
-      {open ? (
-        <div className="sheet-layer">
-          <motion.button
+    <div
+      className="sheet-layer"
+      data-open={open ? "true" : "false"}
+      aria-hidden={!open}
+      inert={!open}
+    >
+      <button
+        type="button"
+        className="sheet-backdrop"
+        aria-label="关闭收藏库"
+        tabIndex={open ? 0 : -1}
+        onClick={onClose}
+      />
+      <section
+        ref={sheetRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="favorites-title"
+        className="favorites-sheet"
+      >
+        <div className="sheet-handle" aria-hidden="true" />
+        <header className="sheet-header">
+          <div>
+            <h2 id="favorites-title">收藏库</h2>
+            <p>数据保存于该设备 · {favorites.length} 篇</p>
+          </div>
+          <button
+            ref={closeRef}
             type="button"
-            className="sheet-backdrop"
+            className="icon-button"
             aria-label="关闭收藏库"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: reduceMotion ? 0.12 : 0.2 }}
             onClick={onClose}
-          />
-          <motion.section
-            ref={sheetRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="favorites-title"
-            className="favorites-sheet"
-            initial={reduceMotion ? { opacity: 0 } : { y: "100%" }}
-            animate={reduceMotion ? { opacity: 1 } : { y: 0 }}
-            exit={reduceMotion ? { opacity: 0 } : { y: "100%" }}
-            transition={
-              reduceMotion
-                ? { duration: 0.15 }
-                : { type: "spring", stiffness: 420, damping: 40, bounce: 0 }
-            }
           >
-            <div className="sheet-handle" aria-hidden="true" />
-            <header className="sheet-header">
-              <div>
-                <h2 id="favorites-title">收藏库</h2>
-                <p>数据保存于该设备 · {favorites.length} 篇</p>
-              </div>
-              <button
-                ref={closeRef}
-                type="button"
-                className="icon-button"
-                aria-label="关闭收藏库"
-                onClick={onClose}
-              >
-                <X size={21} />
-              </button>
-            </header>
+            <X size={21} />
+          </button>
+        </header>
 
-            {favorites.length ? (
-              <ol className="favorites-list">
-                {favorites.map(({ item }) => (
-                  <li key={item.id}>
-                    <Link
-                      href={`/post/${encodeURIComponent(item.id)}`}
-                      onClick={(event) => {
-                        if (!onOpenPost || !shouldOpenInApp(event)) {
-                          onClose();
-                          return;
-                        }
-                        event.preventDefault();
-                        onOpenPost(item);
-                      }}
-                    >
-                      <span>
-                        {sourceLabel(item)}
-                      </span>
-                      <strong>{item.translation?.titleZh ?? item.title}</strong>
-                    </Link>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <div className="favorites-empty">
-                <Star size={28} strokeWidth={1.5} />
-                <p>还没有收藏</p>
-                <span>在帖子详情页点按星标即可保存</span>
-              </div>
-            )}
-          </motion.section>
-        </div>
-      ) : null}
-    </AnimatePresence>
+        {favorites.length ? (
+          <ol className="favorites-list">
+            {favorites.map(({ item }) => (
+              <li key={item.id}>
+                <Link
+                  href={`/post/${encodeURIComponent(item.id)}`}
+                  prefetch={false}
+                  onClick={(event) => {
+                    if (!onOpenPost || !shouldOpenInApp(event)) {
+                      onClose();
+                      return;
+                    }
+                    event.preventDefault();
+                    onOpenPost(item);
+                  }}
+                >
+                  <span>{sourceLabel(item)}</span>
+                  <strong>{item.translation?.titleZh ?? item.title}</strong>
+                </Link>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <div className="favorites-empty">
+            <Star size={28} strokeWidth={1.5} />
+            <p>还没有收藏</p>
+            <span>在帖子详情页点按星标即可保存</span>
+          </div>
+        )}
+      </section>
+    </div>
   );
 }

@@ -11,12 +11,18 @@ const sourceNames: Record<RedditPostSource, string> = {
 
 export const sourceName = (source: RedditPostSource): string => sourceNames[source];
 
+const tagNames: Partial<Record<RedditPostSource, string>> = {
+  producthunt: "PH",
+  github: "GH",
+  techcrunch: "TC",
+};
+
 export const sourceLabel = (post: RedditPost): string => {
   if (post.source === "hackernews") return post.subreddit;
   if (post.source === "rss" || post.source === "api") {
     return `r/${post.subreddit}`;
   }
-  const displayName = post.source === "producthunt" ? "PH" : sourceName(post.source);
+  const displayName = tagNames[post.source] ?? sourceName(post.source);
   return post.subreddit
     ? `${displayName} · ${post.subreddit}`
     : displayName;

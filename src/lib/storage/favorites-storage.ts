@@ -41,6 +41,16 @@ const parseFavorites = (serialized: string | null): SavedPost[] => {
   }
 };
 
+let cachedFavoritesSnapshot: string | null | undefined;
+let cachedFavoritesValue: SavedPost[] = [];
+
+export const parseFavoritesSnapshot = (snapshot: string | null): SavedPost[] => {
+  if (snapshot === cachedFavoritesSnapshot) return cachedFavoritesValue;
+  cachedFavoritesSnapshot = snapshot;
+  cachedFavoritesValue = parseFavorites(snapshot);
+  return cachedFavoritesValue;
+};
+
 const readStoredFavorites = (
   storage: StorageLike,
 ): { ok: true; favorites: SavedPost[] } | StorageWriteFailure => {

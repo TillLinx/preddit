@@ -1,5 +1,8 @@
-const CACHE_NAME = "preddit-shell-v7";
+const CACHE_NAME = "preddit-shell-v8";
 const APP_SHELL = ["/"];
+
+const isStaticAsset = (pathname) =>
+  pathname.startsWith("/_next/static/") || pathname.startsWith("/icons/");
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)));
@@ -24,6 +27,30 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
 
   if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) {
+    return;
+  }
+
+  // Router payloads must stay live: a cached RSC response can reference hashed
+  // chunks from an older deployment.
+  if (url.searchParams.has("_rsc") || request.headers.get("RSC") === "1") {
+    return;
+  }
+
+  if (isStaticAsset(url.pathname)) {
+    event.respondWith(
+      caches.match(request).then((cached) => {
+        if (cached) return cached;
+        return fetch(request)
+          .then((response) => {
+            if (response.ok) {
+              const copy = response.clone();
+              void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+            }
+            return response;
+          })
+          .catch(() => Response.error());
+      }),
+    );
     return;
   }
 

@@ -27,8 +27,8 @@ describe("collection token", () => {
     vi.unstubAllEnvs();
   });
 
-  it("binds the complete collected payload before it can reach MiniMax", () => {
-    vi.stubEnv("MINIMAX_API_KEY", "test-signing-key");
+  it("binds the complete collected payload before it can reach the translation model", () => {
+    vi.stubEnv("DASHSCOPE_API_KEY", "test-signing-key");
     const collection = {
       fetchedAt: "2026-07-21T10:00:00.000Z",
       source: "hackernews" as const,

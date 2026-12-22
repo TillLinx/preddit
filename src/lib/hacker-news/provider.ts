@@ -1,6 +1,6 @@
 import { convert } from "html-to-text";
 
-import { totalSignalScore } from "../posts/scoring";
+import { stripUrls, totalSignalScore } from "../posts/scoring";
 import type {
   RedditFeedResult,
   RedditPost,
@@ -11,7 +11,7 @@ const HACKER_NEWS_API_BASE = "https://hacker-news.firebaseio.com/v0";
 const HACKER_NEWS_TIMEOUT_MS = 12_000;
 const MAX_HACKER_NEWS_RESPONSE_BYTES = 512 * 1024;
 const STORIES_PER_FEED = 20;
-const ITEM_REQUEST_CONCURRENCY = 8;
+const ITEM_REQUEST_CONCURRENCY = 12;
 const RESULT_LIMIT = 30;
 const RESERVED_STORIES_PER_LANE = 4;
 const MAX_STORIES_PER_DOMAIN = 2;
@@ -109,7 +109,7 @@ const stableChannel = (item: HackerNewsItem): StoryChannel => {
 };
 
 const relevanceScore = (post: RedditPost): number => {
-  const text = `${post.title}\n${post.body}`;
+  const text = `${stripUrls(post.title)}\n${stripUrls(post.body)}`;
   const score = totalSignalScore(text);
   if (post.subreddit === "Ask HN" && score > 0) return score + 1;
   return score;

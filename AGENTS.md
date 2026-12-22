@@ -17,3 +17,37 @@ Read `WORKLOG.md` before making changes. It is the durable record of the product
 - State verification boundaries: completed checks, unavailable checks, residual integration risk, and the strongest feasible substitute.
 - Report material out-of-scope issues. Make necessary shared-module changes minimally and test affected contracts.
 - After context recovery, rebuild state from the latest request, ledger, diff, and test or tool evidence.
+
+## Visual contract
+
+Design authority is Personal-System `knowledge/ai/design-system.md` (all projects defer to it). Read it first; treat this project's `DESIGN.md` as the output record only (it can be stale; baseline wins on conflict). Update the contract first when a design decision changes.
+
+## Deployment (Vercel)
+
+The project is linked to Vercel as `tilllind-s-projects/preddit` (`.vercel/project.json`); stable URL: https://preddit-indol.vercel.app. Vercel CLI is installed globally (`vercel`, v55+) and logged in. In this machine's Git Bash every Vercel CLI call needs the local proxy, otherwise it fails with `fetch failed`:
+
+```bash
+export HTTPS_PROXY=http://127.0.0.1:7890 HTTP_PROXY=http://127.0.0.1:7890
+```
+
+Release sequence:
+
+1. Local gate: `npm test`, `npm run lint -- --max-warnings=0`, `npm run build`.
+2. Environment variables (Production only; never print or commit values). Use stdin piping:
+   ```bash
+   vercel env ls
+   printf '%s' "$VALUE" | vercel env add NAME production --yes --sensitive   # add
+   printf '%s' "$NEW_VALUE" | vercel env add NAME production --yes --force  # update
+   vercel env rm NAME production --yes                                      # remove
+   ```
+   Required production vars: `PREDDIT_ACCESS_CODE`, `DASHSCOPE_API_KEY`, `DASHSCOPE_MODEL` (`deepseek-v4.1-flash-1214`), `PRODUCT_HUNT_TOKEN`, `GITHUB_TOKEN` (configured 2026-12-20 from `gh auth token`). Local values live in `.env.local` (gitignored). Env changes take effect only after the next deployment.
+   Model switching (same `DASHSCOPE_API_KEY`): edit `DASHSCOPE_MODEL` to any official Bailian model code (for example `deepseek-v4.1-flash-1017` or `qwen4-max`), save, then redeploy. The model must be allowed for that API key in the Bailian console. `DASHSCOPE_REASONING_EFFORT` defaults to `high`; set it to `off`/`none` (or empty) if the target model rejects `reasoning_effort`. Changing the model changes `translationCacheVersion`, so the next refresh retranslates all items once.
+3. Deploy: `vercel --prod --yes`. It uploads the working tree (`.vercelignore` excludes `.env*`, `minimax-api.txt`, build artifacts and local output) and ends with `Aliased https://preddit-indol.vercel.app`.
+4. Post-deploy checks:
+   - `https://preddit-indol.vercel.app/` returns 200; SSR HTML contains the `正在读取本地内容` skeleton and not `还没有内容`.
+   - `https://preddit-indol.vercel.app/sw.js?v=8` contains `preddit-shell-v8`. When service-worker behavior changes, bump `CACHE_NAME` in `public/sw.js` and the `?v=` in `src/components/service-worker-registration.tsx` together.
+   - Unauthenticated `POST /api/collect` returns 401; `GET /api/hn-link/hn_1` returns 401.
+   - One authenticated `POST /api/refresh` with header `X-Preddit-Access-Code` (read from `.env.local`, never echo it) returns 200 with `translationStatus: "translated"` and the current `translationCacheVersion`; allow 60–120s.
+5. Update `WORKLOG.md` (deployment date, checks) after a successful release.
+
+Rules: never commit or print secrets (`PREDDIT_ACCESS_CODE`, `DASHSCOPE_API_KEY`, `PRODUCT_HUNT_TOKEN`, `GITHUB_TOKEN`); do not modify git config; no database or scheduled jobs.

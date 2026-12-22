@@ -9,6 +9,7 @@ import {
   type SourceProviderConfig,
 } from "@/lib/feed/collection";
 import type { RedditPostSource } from "@/lib/reddit/types";
+import { enrichSelectedPosts } from "@/lib/enrichment/external-page";
 import { GitHubProvider } from "@/lib/github/provider";
 import { HackerNewsProvider } from "@/lib/hacker-news/provider";
 import { ProductHuntProvider } from "@/lib/product-hunt/provider";
@@ -87,13 +88,14 @@ export async function POST(request: Request) {
   const seenIds = parseSeenIds(await request.json().catch(() => null));
   try {
     const collected = await collectPosts(providers(), seenIds);
-    const feedSignature = feedFingerprint(collected.posts);
+    const posts = await enrichSelectedPosts(collected.posts);
+    const feedSignature = feedFingerprint(posts);
     const collection = {
       fetchedAt: collected.fetchedAt,
       source: collected.source,
-      posts: collected.posts,
+      posts,
       feedSignature,
-      translationCacheVersion: translationCacheVersion(process.env.MINIMAX_MODEL),
+      translationCacheVersion: translationCacheVersion(process.env.DASHSCOPE_MODEL),
     };
     return NextResponse.json({
       ...collection,

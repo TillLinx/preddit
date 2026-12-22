@@ -1,31 +1,39 @@
 "use client";
 
-import { motion, useReducedMotion } from "motion/react";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { useLocalStorage } from "@/components/use-local-storage";
 import { useFavorites } from "@/components/favorites/use-favorites";
 import { FavoriteButton } from "@/components/post/favorite-button";
+import { useHydrated } from "@/components/use-hydrated";
+import { useLocalStorage } from "@/components/use-local-storage";
 import type { FeedItem } from "@/lib/feed/refresh";
-import { resolveHackerNewsOutboundUrl } from "@/lib/hacker-news/links";
+import { isHackerNewsDiscussionUrl } from "@/lib/hacker-news/links";
 import { sourceLabel, sourceName } from "@/lib/posts/sources";
 import { ACCESS_CODE_STORAGE_KEY } from "@/lib/storage/access-code";
-import { FEED_STORAGE_KEY, isFeedResponse } from "@/lib/storage/feed-storage";
+import { FEED_STORAGE_KEY, parseFeedSnapshot } from "@/lib/storage/feed-storage";
+import { readFeedFromIDB } from "@/lib/storage/idb-storage";
+
+const dateFormatter = new Intl.DateTimeFormat("zh-CN", {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
 
 const formatDate = (value: string) => {
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "时间未知";
-  return new Intl.DateTimeFormat("zh-CN", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
+  return Number.isNaN(date.getTime()) ? "时间未知" : dateFormatter.format(date);
 };
 
 type DiscussionSummary = { summaryZh: string; commentCount: number };
 const DISCUSSION_CACHE_PREFIX = "preddit:discussion:v1:";
+type Phase = "entering" | "open" | "closing";
+const signalLevelLabels = {
+  strong: "强",
+  watch: "观察",
+  context: "背景",
+} as const;
 
 export function PostDetail({
   id,
@@ -39,29 +47,53 @@ export function PostDetail({
   overlay?: boolean;
 }) {
   const router = useRouter();
-  const reduceMotion = useReducedMotion();
+  const hydrated = useHydrated();
   const feedSnapshot = useLocalStorage(FEED_STORAGE_KEY);
   const favorites = useFavorites();
   const [discussion, setDiscussion] = useState<DiscussionSummary | null>(null);
   const [discussionLoading, setDiscussionLoading] = useState(false);
   const [outboundUrl, setOutboundUrl] = useState<string | null>(null);
-  const [isLeaving, setIsLeaving] = useState(false);
+  const [phase, setPhase] = useState<Phase>("entering");
+  const [idbItem, setIdbItem] = useState<FeedItem | null>(null);
+  const [idbSettled, setIdbSettled] = useState(false);
+  const backRef = useRef<HTMLButtonElement>(null);
+  const closeTimer = useRef<number | null>(null);
+
   const storedItem = useMemo<FeedItem | null>(() => {
-    if (feedSnapshot) {
-      try {
-        const parsed: unknown = JSON.parse(feedSnapshot);
-        if (isFeedResponse(parsed)) {
-          const found = parsed.items.find((post) => post.id === id);
-          if (found) return found;
-        }
-      } catch {
-        // Fall through to the saved copy.
-      }
-    }
+    if (initialItem || !hydrated) return null;
+    const parsed = parseFeedSnapshot(feedSnapshot);
+    const found = parsed?.items.find((post) => post.id === id);
+    if (found) return found;
     return favorites.find((favorite) => favorite.item.id === id)?.item ?? null;
-  }, [favorites, feedSnapshot, id]);
+  }, [favorites, feedSnapshot, hydrated, id, initialItem]);
   // Feed and favorites supply this synchronously for in-app navigation.
-  const item = initialItem ?? storedItem;
+  const item = initialItem ?? storedItem ?? idbItem;
+
+  useEffect(() => {
+    if (phase !== "entering") return;
+    const frame = window.requestAnimationFrame(() => setPhase("open"));
+    return () => window.cancelAnimationFrame(frame);
+  }, [phase]);
+
+  useEffect(
+    () => () => {
+      if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!hydrated || item) return;
+    let active = true;
+    readFeedFromIDB().then((stored) => {
+      if (!active) return;
+      setIdbItem(stored?.items.find((post) => post.id === id) ?? null);
+      setIdbSettled(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [hydrated, id, item]);
 
   useEffect(() => {
     if (item?.source !== "hackernews") return;
@@ -130,10 +162,23 @@ export function PostDetail({
 
     let active = true;
     const resolveOutboundUrl = async () => {
-      const url =
-        item.source === "hackernews"
-          ? await resolveHackerNewsOutboundUrl(item.id, item.permalink)
-          : item.permalink;
+      let url = item.permalink;
+      if (item.source === "hackernews" && isHackerNewsDiscussionUrl(url)) {
+        try {
+          const accessCode = localStorage.getItem(ACCESS_CODE_STORAGE_KEY) ?? "";
+          const response = await fetch(`/api/hn-link/${encodeURIComponent(item.id)}`, {
+            headers: accessCode
+              ? { "X-Preddit-Access-Code": accessCode }
+              : {},
+          });
+          if (response.ok) {
+            const data = (await response.json()) as { url?: unknown };
+            if (typeof data.url === "string" && data.url) url = data.url;
+          }
+        } catch {
+          // Keep the cached discussion link when the lookup is unavailable.
+        }
+      }
       if (active) setOutboundUrl(url);
     };
     void resolveOutboundUrl();
@@ -144,46 +189,60 @@ export function PostDetail({
   }, [item]);
 
   useEffect(() => {
-    if (!isLeaving) return;
+    if (!overlay) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    backRef.current?.focus();
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [overlay]);
 
-    const timer = window.setTimeout(
+  const goBack = useCallback(() => {
+    if (phase === "closing") return;
+    setPhase("closing");
+    const reduceMotion =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    closeTimer.current = window.setTimeout(
       () => {
         if (onClose) onClose();
         else router.back();
       },
       reduceMotion ? 120 : 240,
     );
-    return () => window.clearTimeout(timer);
-  }, [isLeaving, onClose, reduceMotion, router]);
+  }, [onClose, phase, router]);
 
-  const goBack = () => {
-    if (!isLeaving) setIsLeaving(true);
-  };
+  useEffect(() => {
+    if (!overlay) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") goBack();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [goBack, overlay]);
+
+  const loadingLocal = !item && (!hydrated || !idbSettled);
+  const phaseClass =
+    phase === "entering"
+      ? " is-entering"
+      : phase === "closing"
+        ? " is-closing"
+        : "";
 
   return (
-    <motion.main
-      className={overlay ? "post-detail post-detail--overlay" : "post-detail"}
-      initial={{ x: "100%", opacity: 1 }}
-      animate={
-        isLeaving
-          ? reduceMotion
-            ? { x: 0, opacity: 0 }
-            : { x: "100%", opacity: 1 }
-          : { x: 0, opacity: 1 }
-      }
-      transition={
-        isLeaving
-          ? reduceMotion
-            ? { duration: 0.12 }
-            : { duration: 0.22, ease: [0.4, 0, 1, 1] }
-          : reduceMotion
-            ? { duration: 0 }
-            : { type: "spring", stiffness: 420, damping: 42, bounce: 0 }
-      }
+    <main
+      className={`post-detail${overlay ? " post-detail--overlay" : ""}${phaseClass}`}
     >
       <header className="detail-bar">
-        <button type="button" className="icon-button" aria-label="返回" onClick={goBack}>
-          <ArrowLeft size={23} />
+        <button
+          ref={backRef}
+          type="button"
+          className="icon-button"
+          aria-label="返回"
+          onClick={goBack}
+        >
+          <ArrowLeft size={22} strokeWidth={1.8} />
         </button>
         <span>帖子详情</span>
         {item ? <FavoriteButton item={item} /> : <span className="detail-spacer" />}
@@ -192,9 +251,7 @@ export function PostDetail({
       {item ? (
         <article className="detail-article">
           <div className="detail-meta">
-            <span>
-              {sourceLabel(item)}
-            </span>
+            <span className="detail-source">{sourceLabel(item)}</span>
             <span>{item.author}</span>
             <time dateTime={item.publishedAt}>{formatDate(item.publishedAt)}</time>
           </div>
@@ -207,7 +264,10 @@ export function PostDetail({
               className="detail-signal"
               data-signal-level={item.translation.signalLevel ?? "context"}
             >
-              <span>创业信号</span>
+              <span>
+                创业信号 ·{" "}
+                {signalLevelLabels[item.translation.signalLevel ?? "context"]}
+              </span>
               <p>{item.translation.ideaSignalZh}</p>
             </aside>
           ) : null}
@@ -221,10 +281,10 @@ export function PostDetail({
             {item.translation?.bodyZh || item.body || "暂无正文"}
           </div>
           {item.translation && item.body ? (
-            <section className="detail-original" aria-labelledby="original-title">
-              <h2 id="original-title">原帖摘要</h2>
+            <details className="detail-original">
+              <summary>原帖摘要</summary>
               <p>{item.body}</p>
-            </section>
+            </details>
           ) : null}
           {discussionLoading ? (
             <section className="detail-discussion" aria-label="热门讨论总结加载中">
@@ -254,6 +314,10 @@ export function PostDetail({
             </a>
           ) : null}
         </article>
+      ) : loadingLocal ? (
+        <div className="detail-loading" role="status">
+          正在读取本地内容…
+        </div>
       ) : (
         <div className="detail-missing">
           <h1>找不到这篇帖子</h1>
@@ -261,6 +325,6 @@ export function PostDetail({
           <Link href="/">返回首页</Link>
         </div>
       )}
-    </motion.main>
+    </main>
   );
 }

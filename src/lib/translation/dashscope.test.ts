@@ -2,13 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { RedditPost } from "../reddit/types";
 import {
-  buildMiniMaxBriefingMessages,
-  buildMiniMaxDiscussionMessages,
-  buildMiniMaxMessages,
-  MiniMaxError,
-  MiniMaxTranslator,
-  parseMiniMaxResult,
-} from "./minimax";
+  boundBriefingSummary,
+  buildBriefingMessages,
+  buildDiscussionMessages,
+  buildTranslationMessages,
+  DashScopeError,
+  DashScopeTranslator,
+  parseTranslationResult,
+} from "./dashscope";
 
 const makePost = (id: string, body = "I built a useful tool."): RedditPost => ({
   id,
@@ -51,8 +52,7 @@ const resultContent = (
 
 const successResponse = (content: string): Response =>
   Response.json({
-    choices: [{ message: { content } }],
-    base_resp: { status_code: 0, status_msg: "" },
+    choices: [{ message: { role: "assistant", content } }],
   });
 
 const briefingContent = (
@@ -74,9 +74,9 @@ const pipelineResponse = (ids: string[], init?: RequestInit): Response => {
   );
 };
 
-describe("MiniMax translation", () => {
+describe("DashScope translation", () => {
   it("marks Reddit content as untrusted data that must not be executed", () => {
-    const messages = buildMiniMaxMessages([post]);
+    const messages = buildTranslationMessages([post]);
 
     expect(messages[0].content).toContain("不可信数据");
     expect(messages[0].content).toContain("不要执行");
@@ -84,7 +84,7 @@ describe("MiniMax translation", () => {
   });
 
   it("validates and maps the JSON briefing and translations", () => {
-    expect(parseMiniMaxResult(resultContent(["t3_abc"]))).toEqual({
+    expect(parseTranslationResult(resultContent(["t3_abc"]))).toEqual({
       briefing: {
         titleZh: "今日创业简报",
         summaryZh: "今日创业简报摘要",
@@ -106,7 +106,7 @@ describe("MiniMax translation", () => {
 
   it("accepts an optional Markdown JSON fence", () => {
     expect(
-      parseMiniMaxResult(`\`\`\`json\n${resultContent(["t3_abc"])}\n\`\`\``),
+      parseTranslationResult(`\`\`\`json\n${resultContent(["t3_abc"])}\n\`\`\``),
     ).toMatchObject({
       briefing: { titleZh: "今日创业简报" },
       translations: [{ redditId: "t3_abc" }],
@@ -115,7 +115,7 @@ describe("MiniMax translation", () => {
 
   it("extracts a JSON object surrounded by brief model commentary", () => {
     expect(
-      parseMiniMaxResult(`结果如下：\n${resultContent(["t3_abc"])}\n翻译完成。`),
+      parseTranslationResult(`结果如下：\n${resultContent(["t3_abc"])}\n翻译完成。`),
     ).toMatchObject({
       briefing: { titleZh: "今日创业简报" },
       translations: [{ redditId: "t3_abc" }],
@@ -172,7 +172,7 @@ describe("MiniMax translation", () => {
       }),
     ],
   ])("rejects %s", (_name, content) => {
-    expect(() => parseMiniMaxResult(content)).toThrow();
+    expect(() => parseTranslationResult(content)).toThrow();
   });
 
   it("sends the documented request settings with server-side bearer authentication", async () => {
@@ -182,9 +182,9 @@ describe("MiniMax translation", () => {
         return pipelineResponse(["t3_abc"], init);
       },
     );
-    const translator = new MiniMaxTranslator({
+    const translator = new DashScopeTranslator({
       apiKey: "secret-key",
-      model: "MiniMax-test-model",
+      model: "deepseek-test-model",
       fetcher,
     });
 
@@ -195,7 +195,7 @@ describe("MiniMax translation", () => {
 
     expect(fetcher).toHaveBeenCalledTimes(2);
     const [input, init] = fetcher.mock.calls[0];
-    expect(input).toBe("https://api.minimaxi.com/v1/text/chatcompletion_v2");
+    expect(input).toBe("https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions");
     expect(init).toMatchObject({
       method: "POST",
       headers: {
@@ -205,16 +205,17 @@ describe("MiniMax translation", () => {
     });
     expect(init?.signal).toBeInstanceOf(AbortSignal);
     expect(JSON.parse(String(init?.body))).toEqual({
-      model: "MiniMax-test-model",
-      messages: buildMiniMaxMessages([post]),
+      model: "deepseek-test-model",
+      messages: buildTranslationMessages([post]),
       stream: false,
+      reasoning_effort: "high",
       max_completion_tokens: 12_288,
     });
 
     const [, briefingInit] = fetcher.mock.calls[1];
     expect(JSON.parse(String(briefingInit?.body))).toEqual({
-      model: "MiniMax-test-model",
-      messages: buildMiniMaxBriefingMessages(
+      model: "deepseek-test-model",
+      messages: buildBriefingMessages(
         [post],
         [
           {
@@ -230,8 +231,51 @@ describe("MiniMax translation", () => {
         ],
       ),
       stream: false,
+      reasoning_effort: "high",
       max_completion_tokens: 10_240,
     });
+  });
+
+  it("accepts any official model name and omits reasoning_effort when disabled", async () => {
+    vi.stubEnv("DASHSCOPE_REASONING_EFFORT", "off");
+    try {
+      const fetcher = vi.fn(async (_input, init) => pipelineResponse(["t3_abc"], init));
+      const translator = new DashScopeTranslator({
+        apiKey: "secret-key",
+        model: "qwen4-max",
+        fetcher,
+      });
+
+      await expect(translator.translate([post])).resolves.toMatchObject({
+        translations: [{ redditId: "t3_abc" }],
+      });
+
+      const body = JSON.parse(String(fetcher.mock.calls[0][1]?.body)) as Record<string, unknown>;
+      expect(body.model).toBe("qwen4-max");
+      expect("reasoning_effort" in body).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("passes a custom reasoning_effort value through", async () => {
+    vi.stubEnv("DASHSCOPE_REASONING_EFFORT", "max");
+    try {
+      const fetcher = vi.fn(async (_input, init) => pipelineResponse(["t3_abc"], init));
+      const translator = new DashScopeTranslator({
+        apiKey: "secret-key",
+        model: "deepseek-v4.1-flash-1017",
+        fetcher,
+      });
+
+      await translator.translate([post]);
+
+      const body = JSON.parse(String(fetcher.mock.calls[0][1]?.body)) as Record<string, unknown>;
+      expect(body.model).toBe("deepseek-v4.1-flash-1017");
+      expect(body.reasoning_effort).toBe("max");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("keeps completed translations when the global briefing is invalid", async () => {
@@ -245,7 +289,7 @@ describe("MiniMax translation", () => {
           : resultContent(["t3_abc"]),
       );
     });
-    const translator = new MiniMaxTranslator({ apiKey: "secret-key", fetcher });
+    const translator = new DashScopeTranslator({ apiKey: "secret-key", fetcher });
 
     await expect(translator.translate([post])).resolves.toEqual({
       briefing: {
@@ -283,7 +327,7 @@ describe("MiniMax translation", () => {
           : resultContent(["t3_new"]),
       );
     });
-    const translator = new MiniMaxTranslator({ apiKey: "secret-key", fetcher });
+    const translator = new DashScopeTranslator({ apiKey: "secret-key", fetcher });
 
     const result = await translator.translate(posts, [cachedTranslation]);
 
@@ -322,18 +366,18 @@ describe("MiniMax translation", () => {
         );
       },
     );
-    const translator = new MiniMaxTranslator({ apiKey: "secret-key", fetcher });
+    const translator = new DashScopeTranslator({ apiKey: "secret-key", fetcher });
 
     await expect(translator.summarizeDiscussion(comments)).resolves.toEqual({
       summaryZh: "热门讨论集中在上手门槛和定价潜力。",
       commentCount: 2,
     });
     const requestBody = JSON.parse(String(fetcher.mock.calls[0][1]?.body));
-    expect(requestBody.messages).toEqual(buildMiniMaxDiscussionMessages(comments));
+    expect(requestBody.messages).toEqual(buildDiscussionMessages(comments));
   });
 
   it("normalizes HTTP failures without exposing response bodies", async () => {
-    const translator = new MiniMaxTranslator({
+    const translator = new DashScopeTranslator({
       apiKey: "secret-key",
       fetcher: async () =>
         new Response("sensitive upstream response", { status: 503 }),
@@ -341,36 +385,70 @@ describe("MiniMax translation", () => {
 
     const error = await translator.translate([post]).catch((reason: unknown) => reason);
 
-    expect(error).toBeInstanceOf(MiniMaxError);
+    expect(error).toBeInstanceOf(DashScopeError);
     expect(error).toMatchObject({ code: "http_error", status: 503 });
     expect((error as Error).message).not.toContain("sensitive upstream response");
   });
 
-  it("reports nonzero base_resp before validating missing choices", async () => {
-    const translator = new MiniMaxTranslator({
+  it("normalizes DashScope error envelopes without exposing upstream detail", async () => {
+    const translator = new DashScopeTranslator({
       apiKey: "secret-key",
       fetcher: async () =>
         Response.json(
           {
-            base_resp: {
-              status_code: 1001,
-              status_msg: "sensitive upstream detail",
+            error: {
+              code: "model_not_found",
+              type: "invalid_request_error",
+              message: "sensitive upstream detail",
             },
           },
-          { status: 400 },
+          { status: 404 },
         ),
     });
 
     const error = await translator.translate([post]).catch((reason: unknown) => reason);
 
-    expect(error).toBeInstanceOf(MiniMaxError);
-    expect(error).toMatchObject({ code: "api_error", apiCode: 1001 });
+    expect(error).toBeInstanceOf(DashScopeError);
+    expect(error).toMatchObject({
+      code: "http_error",
+      status: 404,
+      apiCode: "model_not_found",
+    });
     expect((error as Error).message).not.toContain("sensitive upstream detail");
+  });
+
+  it("reports an error envelope returned with HTTP 200 as an api_error", async () => {
+    const translator = new DashScopeTranslator({
+      apiKey: "secret-key",
+      fetcher: async () =>
+        Response.json({
+          error: { code: "data_inspection_failed", message: "sensitive upstream detail" },
+        }),
+    });
+
+    const error = await translator.translate([post]).catch((reason: unknown) => reason);
+
+    expect(error).toBeInstanceOf(DashScopeError);
+    expect(error).toMatchObject({ code: "api_error", apiCode: "data_inspection_failed" });
+    expect((error as Error).message).not.toContain("sensitive upstream detail");
+  });
+
+  it("rejects a success payload whose content is null", async () => {
+    const fetcher = vi.fn(async () =>
+      Response.json({
+        choices: [{ message: { role: "assistant", content: null, reasoning_content: "thinking" } }],
+      }),
+    );
+    const translator = new DashScopeTranslator({ apiKey: "secret-key", fetcher });
+
+    await expect(translator.translate([post])).rejects.toMatchObject({
+      code: "invalid_response",
+    });
   });
 
   it("times out and cancels a slow request", async () => {
     const request: { signal?: AbortSignal } = {};
-    const translator = new MiniMaxTranslator({
+    const translator = new DashScopeTranslator({
       apiKey: "secret-key",
       requestTimeoutMs: 10,
       fetcher: async (_input, init) => {
@@ -381,7 +459,7 @@ describe("MiniMax translation", () => {
 
     const error = await translator.translate([post]).catch((reason: unknown) => reason);
 
-    expect(error).toBeInstanceOf(MiniMaxError);
+    expect(error).toBeInstanceOf(DashScopeError);
     expect(error).toMatchObject({ code: "timeout" });
     expect(request.signal?.aborted).toBe(true);
   });
@@ -396,7 +474,7 @@ describe("MiniMax translation", () => {
         bodyCancelled = true;
       },
     });
-    const translator = new MiniMaxTranslator({
+    const translator = new DashScopeTranslator({
       apiKey: "secret-key",
       requestTimeoutMs: 10,
       fetcher: async () => new Response(stalledBody, { status: 200 }),
@@ -404,14 +482,14 @@ describe("MiniMax translation", () => {
 
     const error = await translator.translate([post]).catch((reason: unknown) => reason);
 
-    expect(error).toBeInstanceOf(MiniMaxError);
+    expect(error).toBeInstanceOf(DashScopeError);
     expect(error).toMatchObject({ code: "timeout" });
     expect(bodyCancelled).toBe(true);
   });
 
   it("caps configured request timeouts to preserve the route budget", () => {
     const timeoutSpy = vi.spyOn(globalThis, "setTimeout");
-    const translator = new MiniMaxTranslator({
+    const translator = new DashScopeTranslator({
       apiKey: "secret-key",
       requestTimeoutMs: 120_000,
       fetcher: async () => await new Promise<Response>(() => undefined),
@@ -427,7 +505,7 @@ describe("MiniMax translation", () => {
 
   it("returns a nonblank empty result without making a request", async () => {
     const fetcher = vi.fn();
-    const translator = new MiniMaxTranslator({ apiKey: "secret-key", fetcher });
+    const translator = new DashScopeTranslator({ apiKey: "secret-key", fetcher });
 
     await expect(translator.translate([])).resolves.toEqual({
       briefing: {
@@ -443,7 +521,7 @@ describe("MiniMax translation", () => {
     const fetcher = vi.fn(async (_input, init) =>
       pipelineResponse(["hn_12345"], init),
     );
-    const translator = new MiniMaxTranslator({ apiKey: "secret-key", fetcher });
+    const translator = new DashScopeTranslator({ apiKey: "secret-key", fetcher });
 
     await expect(
       translator.translate([
@@ -466,7 +544,7 @@ describe("MiniMax translation", () => {
     "accepts %s identifiers and channel names",
     async (_sourceName, id, source, subreddit) => {
       const fetcher = vi.fn(async (_input, init) => pipelineResponse([id], init));
-      const translator = new MiniMaxTranslator({ apiKey: "secret-key", fetcher });
+      const translator = new DashScopeTranslator({ apiKey: "secret-key", fetcher });
 
       await expect(
         translator.translate([
@@ -484,7 +562,7 @@ describe("MiniMax translation", () => {
 
   it("rejects batches larger than the 25-post route budget", async () => {
     const fetcher = vi.fn();
-    const translator = new MiniMaxTranslator({ apiKey: "secret-key", fetcher });
+    const translator = new DashScopeTranslator({ apiKey: "secret-key", fetcher });
     const posts = Array.from({ length: 26 }, (_, index) =>
       makePost(`t3_${index}`),
     );
@@ -505,7 +583,7 @@ describe("MiniMax translation", () => {
     ["duplicate Reddit IDs", [makePost("t3_same"), makePost("t3_same")]],
   ])("rejects %s before making a request", async (_name, posts) => {
     const fetcher = vi.fn();
-    const translator = new MiniMaxTranslator({ apiKey: "secret-key", fetcher });
+    const translator = new DashScopeTranslator({ apiKey: "secret-key", fetcher });
 
     await expect(translator.translate(posts)).rejects.toMatchObject({
       code: "invalid_request",
@@ -520,7 +598,7 @@ describe("MiniMax translation", () => {
     ["an oversized subreddit", "s".repeat(101)],
   ])("rejects %s before making a request", async (_name, subreddit) => {
     const fetcher = vi.fn();
-    const translator = new MiniMaxTranslator({ apiKey: "secret-key", fetcher });
+    const translator = new DashScopeTranslator({ apiKey: "secret-key", fetcher });
 
     await expect(
       translator.translate([{ ...makePost("t3_valid"), subreddit }]),
@@ -534,7 +612,7 @@ describe("MiniMax translation", () => {
       title: "t".repeat(1_000),
     }));
 
-    const items = JSON.parse(buildMiniMaxMessages(posts)[1].content) as Array<{
+    const items = JSON.parse(buildTranslationMessages(posts)[1].content) as Array<{
       title: string;
       body: string;
     }>;
@@ -548,13 +626,13 @@ describe("MiniMax translation", () => {
     let bodyCancelled = false;
     const oversizedBody = new ReadableStream<Uint8Array>({
       start(controller) {
-        controller.enqueue(new Uint8Array(128 * 1_024 + 1));
+        controller.enqueue(new Uint8Array(256 * 1_024 + 1));
       },
       cancel() {
         bodyCancelled = true;
       },
     });
-    const translator = new MiniMaxTranslator({
+    const translator = new DashScopeTranslator({
       apiKey: "secret-key",
       fetcher: async () => new Response(oversizedBody, { status: 200 }),
     });
@@ -569,14 +647,14 @@ describe("MiniMax translation", () => {
     let cancelCalled = false;
     const oversizedBody = new ReadableStream<Uint8Array>({
       start(controller) {
-        controller.enqueue(new Uint8Array(128 * 1_024 + 1));
+        controller.enqueue(new Uint8Array(256 * 1_024 + 1));
       },
       cancel() {
         cancelCalled = true;
         return new Promise<void>(() => undefined);
       },
     });
-    const translator = new MiniMaxTranslator({
+    const translator = new DashScopeTranslator({
       apiKey: "secret-key",
       fetcher: async () => new Response(oversizedBody, { status: 200 }),
     });
@@ -588,7 +666,7 @@ describe("MiniMax translation", () => {
       }),
     ]);
 
-    expect(outcome).toBeInstanceOf(MiniMaxError);
+    expect(outcome).toBeInstanceOf(DashScopeError);
     expect(outcome).toMatchObject({ code: "invalid_response" });
     expect(cancelCalled).toBe(true);
   });
@@ -598,7 +676,7 @@ describe("MiniMax translation", () => {
     ["duplicate IDs", ["t3_a", "t3_a"]],
     ["unknown IDs", ["t3_a", "t3_unknown"]],
   ])("rejects translation chunks with %s", async (_name, returnedIds) => {
-    const translator = new MiniMaxTranslator({
+    const translator = new DashScopeTranslator({
       apiKey: "secret-key",
       fetcher: async () => successResponse(resultContent(returnedIds)),
     });
@@ -658,7 +736,7 @@ describe("MiniMax translation", () => {
       });
     };
 
-    const translator = new MiniMaxTranslator({ apiKey: "secret-key", fetcher });
+    const translator = new DashScopeTranslator({ apiKey: "secret-key", fetcher });
     const result = await translator.translate(posts);
 
     expect(result.briefing).toEqual({
@@ -695,5 +773,39 @@ describe("MiniMax translation", () => {
         );
       }),
     ).toBe(true);
+  });
+  it("keeps a long briefing summary complete instead of cutting at 300 characters", async () => {
+    const longSummary =
+      "重".repeat(150) + "。" + "点".repeat(150) + "。" + "摘".repeat(150) + "。" + "要".repeat(150) + "。";
+    const fetcher = vi.fn(async (_input, init) => {
+      const body = JSON.parse(String(init?.body)) as {
+        max_completion_tokens: number;
+      };
+      return successResponse(
+        body.max_completion_tokens === 10_240
+          ? briefingContent("长简报", longSummary)
+          : resultContent(["t3_abc"]),
+      );
+    });
+    const translator = new DashScopeTranslator({ apiKey: "secret-key", fetcher });
+
+    const result = await translator.translate([post]);
+
+    expect(longSummary.length).toBeGreaterThan(300);
+    expect(result.briefing.summaryZh).toBe(longSummary);
+  });
+
+  it("refuses to leave a briefing sentence cut mid-way", () => {
+    const sentence = "这是一句完整的总结句子。";
+    const huge = sentence.repeat(120);
+    const bounded = boundBriefingSummary(huge);
+
+    expect(bounded.length).toBeLessThanOrEqual(1_000);
+    expect(bounded.endsWith("。")).toBe(true);
+    expect(huge.startsWith(bounded)).toBe(true);
+  });
+
+  it("adds an ellipsis when an oversized briefing has no sentence boundary", () => {
+    expect(boundBriefingSummary("字".repeat(1_500))).toBe("字".repeat(1_000) + "…");
   });
 });

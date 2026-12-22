@@ -19,6 +19,10 @@ vi.mock("@/lib/hacker-news/provider", () => ({
   },
 }));
 
+vi.mock("@/lib/enrichment/external-page", () => ({
+  enrichSelectedPosts: vi.fn(async (posts: unknown[]) => posts),
+}));
+
 vi.mock("@/lib/reddit/rss", () => ({
   RedditRssError: class RedditRssError extends Error {
     constructor(readonly status: number) {
@@ -36,7 +40,7 @@ import { POST } from "./route";
 const originalEnvironment = {
   accessCode: process.env.PREDDIT_ACCESS_CODE,
   contentSource: process.env.PREDDIT_CONTENT_SOURCE,
-  minimaxApiKey: process.env.MINIMAX_API_KEY,
+  dashscopeApiKey: process.env.DASHSCOPE_API_KEY,
 };
 
 describe("POST /api/refresh", () => {
@@ -45,7 +49,7 @@ describe("POST /api/refresh", () => {
     mocks.redditFetchPosts.mockReset();
     process.env.PREDDIT_ACCESS_CODE = "";
     process.env.PREDDIT_CONTENT_SOURCE = "auto";
-    delete process.env.MINIMAX_API_KEY;
+    delete process.env.DASHSCOPE_API_KEY;
     mocks.hackerNewsFetchPosts.mockResolvedValue({
       fetchedAt: "2026-07-19T10:00:00.000Z",
       source: "hackernews",
@@ -69,10 +73,10 @@ describe("POST /api/refresh", () => {
     } else {
       process.env.PREDDIT_CONTENT_SOURCE = originalEnvironment.contentSource;
     }
-    if (originalEnvironment.minimaxApiKey === undefined) {
-      delete process.env.MINIMAX_API_KEY;
+    if (originalEnvironment.dashscopeApiKey === undefined) {
+      delete process.env.DASHSCOPE_API_KEY;
     } else {
-      process.env.MINIMAX_API_KEY = originalEnvironment.minimaxApiKey;
+      process.env.DASHSCOPE_API_KEY = originalEnvironment.dashscopeApiKey;
     }
   });
 

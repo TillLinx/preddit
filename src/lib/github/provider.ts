@@ -2,7 +2,14 @@ import type { RedditFeedResult, RedditPost, RedditProvider } from "../reddit/typ
 
 const GITHUB_SEARCH_ENDPOINT = "https://api.github.com/search/repositories";
 const REQUEST_TIMEOUT_MS = 10_000;
+const SEARCH_QUERIES = [
+  "topic:artificial-intelligence",
+  "topic:llm",
+  "topic:ai-agents",
+] as const;
+const PER_QUERY_LIMIT = 8;
 const RESULT_LIMIT = 12;
+const MIN_DESCRIPTION_CHARS = 20;
 
 interface GitHubRepository {
   id?: unknown;
@@ -42,10 +49,13 @@ const safeUrl = (value: unknown): string => {
 const parseRepository = (value: GitHubRepository): RedditPost | null => {
   const id = asNumber(value.id);
   const title = asString(value.full_name);
+  const description = asString(value.description);
   const permalink = safeUrl(value.html_url);
   const publishedAt = asIsoDate(value.created_at);
   const updatedAt = asIsoDate(value.updated_at) ?? publishedAt;
   if (!id || !title || !permalink || !publishedAt || !updatedAt) return null;
+  if (description.length < MIN_DESCRIPTION_CHARS) return null;
+  if (/awesome/i.test(title)) return null;
 
   return {
     id: `github_${id}`,
@@ -55,7 +65,7 @@ const parseRepository = (value: GitHubRepository): RedditPost | null => {
     permalink,
     publishedAt,
     updatedAt,
-    body: asString(value.description).slice(0, 1_200),
+    body: description.slice(0, 1_200),
     thumbnailUrl: null,
     source: "github",
     sourceScore: asNumber(value.stargazers_count),
@@ -82,11 +92,46 @@ export class GitHubProvider implements RedditProvider {
     const since = new Date(this.now().getTime() - 14 * 24 * 60 * 60 * 1_000)
       .toISOString()
       .slice(0, 10);
+    const settled = await Promise.allSettled(
+      SEARCH_QUERIES.map((topic) =>
+        this.fetchQuery(`${topic} created:>=${since}`),
+      ),
+    );
+    if (settled.every((result) => result.status === "rejected")) {
+      const failure = settled.find(
+        (result): result is PromiseRejectedResult => result.status === "rejected",
+      );
+      throw failure?.reason instanceof GitHubError
+        ? failure.reason
+        : new GitHubError(502);
+    }
+
+    const byId = new Map<number, GitHubRepository>();
+    for (const result of settled) {
+      if (result.status !== "fulfilled") continue;
+      for (const item of result.value) {
+        const id = asNumber(item.id);
+        if (id && !byId.has(id)) byId.set(id, item);
+      }
+    }
+
+    return {
+      fetchedAt: new Date().toISOString(),
+      source: "github",
+      posts: Array.from(byId.values())
+        .map((item) => parseRepository(item))
+        .filter((item): item is RedditPost => item !== null)
+        .sort((left, right) => (right.sourceScore ?? 0) - (left.sourceScore ?? 0))
+        .slice(0, RESULT_LIMIT),
+    };
+  }
+
+  private async fetchQuery(q: string): Promise<GitHubRepository[]> {
     const query = new URLSearchParams({
-      q: `topic:artificial-intelligence created:>=${since}`,
+      q,
       sort: "stars",
       order: "desc",
-      per_page: String(RESULT_LIMIT),
+      per_page: String(PER_QUERY_LIMIT),
     });
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -103,14 +148,7 @@ export class GitHubProvider implements RedditProvider {
       if (!response.ok) throw new GitHubError(response.status);
       const payload = (await response.json()) as { items?: unknown };
       if (!Array.isArray(payload.items)) throw new GitHubError(502);
-
-      return {
-        fetchedAt: new Date().toISOString(),
-        source: "github",
-        posts: payload.items
-          .map((item) => parseRepository(item as GitHubRepository))
-          .filter((item): item is RedditPost => item !== null),
-      };
+      return payload.items as GitHubRepository[];
     } catch (error) {
       if (error instanceof GitHubError) throw error;
       throw new GitHubError(controller.signal.aborted ? 504 : 502);

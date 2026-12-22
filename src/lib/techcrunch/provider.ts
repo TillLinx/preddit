@@ -2,6 +2,7 @@ import { convert } from "html-to-text";
 import { XMLParser } from "fast-xml-parser";
 
 import type { RedditFeedResult, RedditPost, RedditProvider } from "../reddit/types";
+import { decodeHtmlEntities } from "../text/html-entities";
 
 const FEEDS = [
   { channel: "Startups", url: "https://techcrunch.com/category/startups/feed/" },
@@ -79,7 +80,7 @@ const parseItem = (
   channel: string,
 ): RedditPost | null => {
   const item = asRecord(value);
-  const title = asString(item.title);
+  const title = decodeHtmlEntities(asString(item.title));
   const permalink = safeUrl(item.link);
   const publishedAt = parseDate(item.pubDate ?? item.date);
   if (!title || !permalink || !publishedAt) return null;

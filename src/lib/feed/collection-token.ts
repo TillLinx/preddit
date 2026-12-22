@@ -6,7 +6,7 @@ import type { RefreshCollection } from "./refresh-request";
 const TOKEN_LIFETIME_MS = 5 * 60 * 1_000;
 
 const signingSecret = (): string =>
-  process.env.MINIMAX_API_KEY || process.env.PREDDIT_ACCESS_CODE || "";
+  process.env.DASHSCOPE_API_KEY || process.env.PREDDIT_ACCESS_CODE || "";
 
 const payload = (
   collection: Pick<

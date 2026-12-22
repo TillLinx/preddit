@@ -40,7 +40,7 @@ const provider: RedditProvider = {
 };
 
 describe("refreshFeed", () => {
-  it("returns usable RSS items when MiniMax is not configured", async () => {
+  it("returns usable RSS items when the translator is not configured", async () => {
     const result = await refreshFeed(provider, null);
 
     expect(result.translationStatus).toBe("not_configured");
@@ -51,7 +51,7 @@ describe("refreshFeed", () => {
     });
   });
 
-  it("attaches MiniMax translations by Reddit id", async () => {
+  it("attaches translations by Reddit id", async () => {
     const translator: Translator = {
       async translate() {
         return {
@@ -92,7 +92,7 @@ describe("refreshFeed", () => {
     expect(result.items[1].translation?.titleZh).toBe("另一个实用工具");
   });
 
-  it("passes unchanged device-local translations to MiniMax for reuse", async () => {
+  it("passes unchanged device-local translations to the translator for reuse", async () => {
     const cachedTranslation: PostTranslation = {
       redditId: "t3_abc",
       titleZh: "缓存标题",
@@ -190,7 +190,7 @@ describe("refreshFeed", () => {
     expect(reusable).toEqual([]);
   });
 
-  it("reuses the complete previous result without calling MiniMax", async () => {
+  it("reuses the complete previous result without calling the translator", async () => {
     const posts = (await provider.fetchPosts()).posts;
     const translations: PostTranslation[] = posts.map((post) => ({
       redditId: post.id,
@@ -215,7 +215,7 @@ describe("refreshFeed", () => {
     };
     const translator: Translator = {
       async translate() {
-        throw new Error("MiniMax should not be called");
+        throw new Error("translator should not be called");
       },
     };
 

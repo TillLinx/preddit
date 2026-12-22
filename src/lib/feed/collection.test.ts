@@ -114,6 +114,51 @@ describe("external signal collection", () => {
     expect(result.posts.some((item) => item.id === editorial.id)).toBe(true);
   });
 
+  it("ignores keyword matches that only appear inside URLs", () => {
+    const mathPaper = post("hn_math", "hackernews", {
+      title: "The rank conjecture of Birch and Swinnerton-Dyer for elliptic curves over Q",
+      body: "https://github.com/openai/math/tree/82134501",
+      sourceScore: 296,
+      commentCount: 236,
+    });
+
+    expect(isDecisionRelevant(mathPaper)).toBe(false);
+  });
+
+  it("rejects generic Ask HN questions without a commercial signal", () => {
+    const ask = post("hn_ask", "hackernews", {
+      title: "Ask HN: Intentional Typos on HN?",
+      body: "Is anyone noticing an uptick of odd typos? Some users think an llm is involved in writing product feedback with odd spelling.",
+      sourceScore: 96,
+      commentCount: 181,
+    });
+
+    expect(isDecisionRelevant(ask)).toBe(false);
+  });
+
+  it("keeps topic-filtered GitHub projects with a description", () => {
+    const repo = post("github_1", "github", {
+      title: "acme/local-llm-ui",
+      body: "A local chat interface for GGUF models without API keys.",
+      subreddit: "AI projects",
+      sourceScore: 40,
+      commentCount: 4,
+    });
+
+    expect(isDecisionRelevant(repo)).toBe(true);
+  });
+
+  it("rejects generic AI chatter without a product cue", () => {
+    const chatter = post("hn_chatter", "hackernews", {
+      title: "Ask HN: Intentional Typos on HN?",
+      body: "Is anyone noticing an uptick of odd typos? Someone mentioned llm hallucinations too.",
+      sourceScore: 96,
+      commentCount: 181,
+    });
+
+    expect(isDecisionRelevant(chatter)).toBe(false);
+  });
+
   it("keeps available sources when another source fails", async () => {
     const unavailable: SourceProviderConfig = {
       source: "github",

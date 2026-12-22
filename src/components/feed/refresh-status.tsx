@@ -26,7 +26,7 @@ type RefreshErrorCode =
   | "SOURCES_UNAVAILABLE"
   | "COLLECT_FAILED"
   | "INVALID_COLLECTION"
-  | "MINIMAX_FAILED"
+  | "TRANSLATION_FAILED"
   | "REFRESH_FAILED";
 
 const titles: Record<RefreshErrorCode, string> = {
@@ -38,7 +38,7 @@ const titles: Record<RefreshErrorCode, string> = {
   SOURCES_UNAVAILABLE: "信息源暂时不可用",
   COLLECT_FAILED: "信息采集没有完成",
   INVALID_COLLECTION: "采集结果已失效",
-  MINIMAX_FAILED: "中文翻译暂时不可用",
+  TRANSLATION_FAILED: "中文翻译暂时不可用",
   REFRESH_FAILED: "刷新没有完成",
 };
 

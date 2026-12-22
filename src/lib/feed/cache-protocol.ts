@@ -1,8 +1,8 @@
 import type { RedditPost } from "../reddit/types";
 import type { FeedBriefing, PostTranslation } from "../translation/types";
 
-export const TRANSLATION_PROMPT_VERSION = "2026-07-21-signal-v1";
-export const DEFAULT_MINIMAX_MODEL = "MiniMax-M2.5-highspeed";
+export const TRANSLATION_PROMPT_VERSION = "2026-12-20-signal-v2";
+export const DEFAULT_DASHSCOPE_MODEL = "deepseek-v4.1-flash-1214";
 
 export interface TranslationCacheEntry {
   postId: string;
@@ -56,7 +56,7 @@ const collectionPost = (post: RedditPost) => ({
 });
 
 export const translationCacheVersion = (model?: string): string =>
-  `${TRANSLATION_PROMPT_VERSION}:${model || DEFAULT_MINIMAX_MODEL}`;
+  `${TRANSLATION_PROMPT_VERSION}:${model || DEFAULT_DASHSCOPE_MODEL}`;
 
 export const postFingerprint = (post: RedditPost): string =>
   `p_${fnv1a(postContent(post))}`;

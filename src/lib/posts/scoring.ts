@@ -17,7 +17,7 @@ export const SIGNAL_CATEGORIES = [
 export type SignalCategory = (typeof SIGNAL_CATEGORIES)[number];
 
 const PATTERNS: Record<SignalCategory, RegExp> = {
-  ai: /\b(ai|artificial intelligence|machine learning|llm|gpt|ai model|language model|agentic|openai|anthropic)\b/,
+  ai: /\b(ai|artificial intelligence|machine learning|llm|gpt|ai model|language model|agentic|openai|anthropic|claude|gemini|deepseek|grok|mistral|llama|qwen|kimi|copilot|codex|bedrock)\b/,
   operator:
     /\b(startup|startups|founder|founders|entrepreneur|saas|bootstrapp(?:ed|ing)?|venture)\b/,
   launch:
@@ -26,10 +26,16 @@ const PATTERNS: Record<SignalCategory, RegExp> = {
     /\b(customer|customers|user research|user feedback|pricing|revenue|sales|churn|retention|distribution|growth|market|demand)\b/,
   funding:
     /\b(funding|fundraising|raised|raise|seed round|series [a-e]|valuation|investor|venture capital)\b/,
-  pain: /\b(problem|pain point|struggle|friction|need|workflow)\b/,
+  pain: /\b(pain point|painful|struggle|struggling|friction|bottleneck|tedious|headache|manual(?:ly)?|inefficient)\b/,
 };
 
 const GENERIC_PATTERN = /\b(product|build|building|maker|users?)\b/;
+
+/** URLs are not signal text: an `openai` path segment is not an AI product. */
+export const stripUrls = (text: string): string => text.replace(/https?:\/\/\S+/g, " ");
+
+export const signalText = (post: { title: string; body: string }): string =>
+  `${stripUrls(post.title)}\n${stripUrls(post.body)}`;
 
 /** Returns `{ category: score }` with 0 for unmatched categories. */
 export const signalScores = (
@@ -57,4 +63,10 @@ export const hasGenericSignal = (text: string): boolean =>
 export const operatorSignalSum = (text: string): number => {
   const scores = signalScores(text);
   return scores.operator + scores.launch + scores.market + scores.funding + scores.pain;
+};
+
+/** Commercial signals that stand on their own without an AI mention. */
+export const coreOperatorSignalSum = (text: string): number => {
+  const scores = signalScores(text);
+  return scores.operator + scores.launch + scores.market + scores.funding;
 };

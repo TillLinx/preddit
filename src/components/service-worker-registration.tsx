@@ -17,7 +17,7 @@ export function ServiceWorkerRegistration() {
       });
 
       void navigator.serviceWorker
-        .register("/sw.js?v=7", {
+        .register("/sw.js?v=8", {
           scope: "/",
           updateViaCache: "none",
         })

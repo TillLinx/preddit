@@ -1,7 +1,6 @@
 "use client";
 
 import { LockKeyhole, RefreshCw, Star } from "lucide-react";
-import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
@@ -10,6 +9,7 @@ import {
   useState,
 } from "react";
 
+import { useHydrated } from "@/components/use-hydrated";
 import { useLocalStorage } from "@/components/use-local-storage";
 import { CategoryFilter } from "@/components/feed/category-filter";
 import { PostList } from "@/components/feed/post-list";
@@ -26,12 +26,14 @@ import type { CachedBriefing } from "@/lib/feed/cache-protocol";
 import type { FeedItem, FeedResponse } from "@/lib/feed/refresh";
 import {
   feedCategoryHref,
+  parseCategorySearch,
   type FeedCategory,
 } from "@/lib/feed/navigation";
 import { ACCESS_CODE_STORAGE_KEY } from "@/lib/storage/access-code";
 import {
   FEED_STORAGE_KEY,
   isFeedResponse,
+  parseFeedSnapshot,
   writeFeedToBrowser,
 } from "@/lib/storage/feed-storage";
 import { readFeedFromIDB, writeFeedToIDB } from "@/lib/storage/idb-storage";
@@ -58,12 +60,32 @@ const formatRefreshTime = (value: string) => {
   }).format(date);
 };
 
+function FeedSkeleton() {
+  return (
+    <section className="feed-skeleton" aria-busy="true" aria-label="正在读取本地内容">
+      <div className="skeleton-plane" />
+      <div className="skeleton-row">
+        <div className="skeleton-line is-meta" />
+        <div className="skeleton-line is-title" />
+        <div className="skeleton-line" />
+        <div className="skeleton-line is-short" />
+      </div>
+      <div className="skeleton-row">
+        <div className="skeleton-line is-meta" />
+        <div className="skeleton-line is-title" />
+        <div className="skeleton-line" />
+        <div className="skeleton-line is-short" />
+      </div>
+    </section>
+  );
+}
+
 export function FeedApp({
   initialCategory = "all",
 }: {
   initialCategory?: FeedCategory;
 }) {
-  const router = useRouter();
+  const hydrated = useHydrated();
   const [loadState, setLoadState] = useState<LoadState>("idle");
   const [error, setError] = useState<RefreshError | null>(null);
   const [storageError, setStorageError] = useState("");
@@ -79,15 +101,10 @@ export function FeedApp({
   const closeFavorites = useCallback(() => setFavoritesOpen(false), []);
   const feedSnapshot = useLocalStorage(FEED_STORAGE_KEY);
   const storedAccessCode = useLocalStorage(ACCESS_CODE_STORAGE_KEY);
-  const persistedFeed = useMemo(() => {
-    if (!feedSnapshot) return null;
-    try {
-      const parsed: unknown = JSON.parse(feedSnapshot);
-      return isFeedResponse(parsed) ? parsed : null;
-    } catch {
-      return null;
-    }
-  }, [feedSnapshot]);
+  const persistedFeed = useMemo(
+    () => parseFeedSnapshot(feedSnapshot),
+    [feedSnapshot],
+  );
   const feed = useMemo(() => {
     if (!volatileFeed) return persistedFeed;
     if (!persistedFeed) return volatileFeed;
@@ -262,22 +279,28 @@ export function FeedApp({
           ? event.state.predditPostId
           : null;
       setActivePost(postId ? findLocalPost(postId) : null);
+      setCategory(parseCategorySearch(window.location.search));
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, [findLocalPost]);
 
-  const changeCategory = useCallback(
-    (nextCategory: FeedCategory) => {
-      setCategory(nextCategory);
-      router.replace(feedCategoryHref(nextCategory), { scroll: false });
-    },
-    [router],
-  );
+  const changeCategory = useCallback((nextCategory: FeedCategory) => {
+    setCategory(nextCategory);
+    try {
+      window.history.replaceState(
+        { ...(window.history.state ?? {}), predditCategory: nextCategory },
+        "",
+        feedCategoryHref(nextCategory),
+      );
+    } catch {
+      // The URL mirror is best-effort; the in-memory filter still applies.
+    }
+  }, []);
 
   return (
     <>
-      <main className="feed-shell">
+      <main className="feed-shell" inert={activePost !== null}>
       <header className="feed-header">
         <div className="feed-brand">
           <h1>preddit</h1>
@@ -384,48 +407,54 @@ export function FeedApp({
         </div>
       ) : null}
 
-      {feed?.briefing ? (
-        <section className="briefing" aria-labelledby="briefing-title">
-          <p>DAILY BRIEFING</p>
-          <h2 id="briefing-title">{feed.briefing.titleZh}</h2>
-          <div>{feed.briefing.summaryZh}</div>
-        </section>
-      ) : null}
-
-      {feed?.stats ? (
-        <p className="feed-intelligence-meta" aria-label="本轮信息状态">
-          <strong>{feed.stats.newItems} 新发现</strong>
-          <span>{feed.stats.continuingItems} 持续跟踪</span>
-        </p>
-      ) : null}
-
-      {loadState === "loading" && refreshStage && feed ? (
-        <p className="translation-notice" role="status">
-          {refreshStage === "collecting" ? "正在采集信息源…" : "正在翻译与生成简报…"}
-        </p>
-      ) : null}
-
-      {feed ? (
-        <section aria-label="外部创业情报">
-          {feed.translationStatus === "not_configured" ? (
-            <p className="translation-notice">MiniMax 尚未配置，当前显示原文</p>
-          ) : null}
-          <CategoryFilter
-            items={feed.items}
-            value={category}
-            onChange={changeCategory}
-          />
-          <PostList items={filteredItems} onOpenPost={openPost} />
-          {filteredItems.length === 0 ? (
-            <p className="filter-empty">此分类暂无内容</p>
-          ) : null}
-        </section>
-      ) : loadState === "loading" && refreshStage ? (
-        <RefreshStageIndicator stage={refreshStage} />
-      ) : loadState === "loading" ? (
-        <div className="feed-empty" role="status">正在刷新</div>
+      {!hydrated ? (
+        <FeedSkeleton />
       ) : (
-        <div className="feed-empty">还没有内容，点击刷新开始</div>
+        <>
+          {feed?.briefing ? (
+            <section className="briefing" aria-labelledby="briefing-title">
+              <p>DAILY BRIEFING</p>
+              <h2 id="briefing-title">{feed.briefing.titleZh}</h2>
+              <div>{feed.briefing.summaryZh}</div>
+            </section>
+          ) : null}
+
+          {feed?.stats ? (
+            <p className="feed-intelligence-meta" aria-label="本轮信息状态">
+              <strong>{feed.stats.newItems} 新发现</strong>
+              <span>{feed.stats.continuingItems} 持续跟踪</span>
+            </p>
+          ) : null}
+
+          {loadState === "loading" && refreshStage && feed ? (
+            <p className="translation-notice" role="status">
+              {refreshStage === "collecting" ? "正在采集信息源…" : "正在翻译与生成简报…"}
+            </p>
+          ) : null}
+
+          {feed ? (
+            <section aria-label="外部创业情报">
+              {feed.translationStatus === "not_configured" ? (
+                <p className="translation-notice">翻译服务尚未配置，当前显示原文</p>
+              ) : null}
+              <CategoryFilter
+                items={feed.items}
+                value={category}
+                onChange={changeCategory}
+              />
+              <PostList items={filteredItems} onOpenPost={openPost} />
+              {filteredItems.length === 0 ? (
+                <p className="filter-empty">此分类暂无内容</p>
+              ) : null}
+            </section>
+          ) : loadState === "loading" && refreshStage ? (
+            <RefreshStageIndicator stage={refreshStage} />
+          ) : loadState === "loading" ? (
+            <div className="feed-empty" role="status">正在刷新</div>
+          ) : (
+            <div className="feed-empty">还没有内容，点击刷新开始</div>
+          )}
+        </>
       )}
 
       <FavoritesSheet

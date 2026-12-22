@@ -20,3 +20,6 @@ export const parseFeedCategory = (value: string | undefined): FeedCategory =>
 
 export const feedCategoryHref = (category: FeedCategory): string =>
   category === "all" ? "/" : `/?category=${encodeURIComponent(category)}`;
+
+export const parseCategorySearch = (search: string): FeedCategory =>
+  parseFeedCategory(new URLSearchParams(search).get("category") ?? undefined);

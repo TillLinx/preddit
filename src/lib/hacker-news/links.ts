@@ -15,7 +15,7 @@ const asSafeHttpUrl = (value: unknown): string => {
   }
 };
 
-const isHackerNewsDiscussionUrl = (value: string): boolean => {
+export const isHackerNewsDiscussionUrl = (value: string): boolean => {
   try {
     const parsed = new URL(value);
     return (

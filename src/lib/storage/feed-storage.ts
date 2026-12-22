@@ -96,6 +96,25 @@ export const isFeedResponse = (value: unknown): value is FeedResponse => {
   );
 };
 
+let cachedFeedSnapshot: string | null | undefined;
+let cachedFeedValue: FeedResponse | null = null;
+
+export const parseFeedSnapshot = (snapshot: string | null): FeedResponse | null => {
+  if (snapshot === cachedFeedSnapshot) return cachedFeedValue;
+  cachedFeedSnapshot = snapshot;
+  if (snapshot === null) {
+    cachedFeedValue = null;
+    return null;
+  }
+  try {
+    const parsed: unknown = JSON.parse(snapshot);
+    cachedFeedValue = isFeedResponse(parsed) ? parsed : null;
+  } catch {
+    cachedFeedValue = null;
+  }
+  return cachedFeedValue;
+};
+
 export const readFeed = (storage: StorageLike): FeedResponse | null => {
   let serialized: string | null;
   try {
@@ -106,12 +125,7 @@ export const readFeed = (storage: StorageLike): FeedResponse | null => {
 
   if (serialized === null) return null;
 
-  try {
-    const parsed: unknown = JSON.parse(serialized);
-    return isFeedResponse(parsed) ? parsed : null;
-  } catch {
-    return null;
-  }
+  return parseFeedSnapshot(serialized);
 };
 
 export const writeFeed = (

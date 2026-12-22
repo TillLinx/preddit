@@ -22,6 +22,10 @@ vi.mock("@/lib/github/provider", () => ({
     fetchPosts = mocks.githubFetchPosts;
   },
 }));
+vi.mock("@/lib/enrichment/external-page", () => ({
+  enrichSelectedPosts: vi.fn(async (posts: unknown[]) => posts),
+}));
+
 vi.mock("@/lib/product-hunt/provider", () => ({
   ProductHuntProvider: class ProductHuntProvider {
     fetchPosts = mocks.productHuntFetchPosts;
@@ -33,7 +37,7 @@ import { POST } from "./route";
 const originalEnvironment = {
   accessCode: process.env.PREDDIT_ACCESS_CODE,
   productHuntToken: process.env.PRODUCT_HUNT_TOKEN,
-  minimaxApiKey: process.env.MINIMAX_API_KEY,
+  dashscopeApiKey: process.env.DASHSCOPE_API_KEY,
 };
 
 const post = (id: string, source: "hackernews" | "techcrunch" | "github") => ({
@@ -55,7 +59,7 @@ describe("POST /api/collect", () => {
     Object.values(mocks).forEach((mock) => mock.mockReset());
     process.env.PREDDIT_ACCESS_CODE = "";
     delete process.env.PRODUCT_HUNT_TOKEN;
-    delete process.env.MINIMAX_API_KEY;
+    delete process.env.DASHSCOPE_API_KEY;
     mocks.hackerNewsFetchPosts.mockResolvedValue({
       fetchedAt: "2026-07-21T10:00:00.000Z",
       source: "hackernews",
@@ -84,10 +88,10 @@ describe("POST /api/collect", () => {
     } else {
       process.env.PRODUCT_HUNT_TOKEN = originalEnvironment.productHuntToken;
     }
-    if (originalEnvironment.minimaxApiKey === undefined) {
-      delete process.env.MINIMAX_API_KEY;
+    if (originalEnvironment.dashscopeApiKey === undefined) {
+      delete process.env.DASHSCOPE_API_KEY;
     } else {
-      process.env.MINIMAX_API_KEY = originalEnvironment.minimaxApiKey;
+      process.env.DASHSCOPE_API_KEY = originalEnvironment.dashscopeApiKey;
     }
   });
 

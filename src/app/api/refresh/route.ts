@@ -19,6 +19,7 @@ import {
 import type { CachedBriefing } from "@/lib/feed/cache-protocol";
 import type { TranslationCacheEntry } from "@/lib/feed/cache-protocol";
 import { parseTranslationCache } from "@/lib/feed/translation-cache";
+import { enrichSelectedPosts } from "@/lib/enrichment/external-page";
 import { GitHubProvider } from "@/lib/github/provider";
 import {
   HackerNewsError,
@@ -27,7 +28,7 @@ import {
 import { ProductHuntProvider } from "@/lib/product-hunt/provider";
 import { TechCrunchProvider } from "@/lib/techcrunch/provider";
 import type { RedditPostSource } from "@/lib/reddit/types";
-import { MiniMaxError, MiniMaxTranslator } from "@/lib/translation/minimax";
+import { DashScopeError, DashScopeTranslator } from "@/lib/translation/dashscope";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,7 +40,7 @@ type RefreshErrorCode =
   | "INVALID_COLLECTION"
   | "SOURCES_UNAVAILABLE"
   | "HACKER_NEWS_UNAVAILABLE"
-  | "MINIMAX_FAILED"
+  | "TRANSLATION_FAILED"
   | "REFRESH_FAILED";
 
 const errorResponse = (
@@ -111,10 +112,10 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json().catch(() => null);
-  const translator = process.env.MINIMAX_API_KEY
-    ? new MiniMaxTranslator({
-        apiKey: process.env.MINIMAX_API_KEY,
-        model: process.env.MINIMAX_MODEL,
+  const translator = process.env.DASHSCOPE_API_KEY
+    ? new DashScopeTranslator({
+        apiKey: process.env.DASHSCOPE_API_KEY,
+        model: process.env.DASHSCOPE_MODEL,
       })
     : null;
 
@@ -141,8 +142,8 @@ export async function POST(request: Request) {
 
     try {
       const collected = await collectPosts(providers(), seenIds);
-      const posts = collected.posts;
-      const cacheVersion = translationCacheVersion(process.env.MINIMAX_MODEL);
+      const posts = await enrichSelectedPosts(collected.posts);
+      const cacheVersion = translationCacheVersion(process.env.DASHSCOPE_MODEL);
       const signature = feedFingerprint(posts);
       const effectiveBriefing =
         cachedBriefing?.cacheVersion === cacheVersion &&
@@ -155,17 +156,17 @@ export async function POST(request: Request) {
         translator,
         cachedTranslations,
         effectiveBriefing,
-        process.env.MINIMAX_MODEL,
+        process.env.DASHSCOPE_MODEL,
       );
       return NextResponse.json(result);
     } catch (error) {
       if (error instanceof SourceCollectionError) {
         return errorResponse("信息源暂时不可用", "SOURCES_UNAVAILABLE", 502);
       }
-      if (error instanceof MiniMaxError) {
+      if (error instanceof DashScopeError) {
         return errorResponse(
           "翻译服务暂时不可用",
-          "MINIMAX_FAILED",
+          "TRANSLATION_FAILED",
           upstreamStatus(error.status, error.code === "timeout" ? 504 : 502),
         );
       }
@@ -191,7 +192,7 @@ export async function POST(request: Request) {
           translator,
           collectedRequest.cachedTranslations,
           collectedRequest.cachedBriefing,
-          process.env.MINIMAX_MODEL,
+          process.env.DASHSCOPE_MODEL,
         ),
       );
     }
@@ -215,12 +216,12 @@ export async function POST(request: Request) {
         provider,
         translator,
         previousFeed,
-        process.env.MINIMAX_MODEL,
+        process.env.DASHSCOPE_MODEL,
       ),
     );
   } catch (error) {
-    if (error instanceof MiniMaxError) {
-      console.warn("MiniMax refresh failed", {
+    if (error instanceof DashScopeError) {
+      console.warn("Translation refresh failed", {
         code: error.code,
         message: error.message,
         status: error.status,
@@ -228,7 +229,7 @@ export async function POST(request: Request) {
       });
       return errorResponse(
         "翻译服务暂时不可用",
-        "MINIMAX_FAILED",
+        "TRANSLATION_FAILED",
         upstreamStatus(error.status, error.code === "timeout" ? 504 : 502),
       );
     }

@@ -10,6 +10,16 @@ export const translationCategories = [
 
 export type TranslationCategory = (typeof translationCategories)[number];
 
+export const categoryLabels: Record<TranslationCategory, string> = {
+  startup_idea: "创业机会",
+  pain_point: "用户痛点",
+  ai_trend: "AI 趋势",
+  product_launch: "产品发布",
+  case_study: "案例",
+  discussion: "讨论",
+  other: "其他",
+};
+
 export const signalLevels = ["strong", "watch", "context"] as const;
 
 export type SignalLevel = (typeof signalLevels)[number];
