@@ -18,7 +18,7 @@ The core workflow is manual refresh rather than scheduled reports:
 
 - Stable production URL: https://preddit-indol.vercel.app
 - Vercel project: `tilllind-s-projects/preddit`
-- Latest production deployment (2026-12-22): `https://preddit-bwjm47yhb-tilllind-s-projects.vercel.app`, Ready and aliased to the stable URL. Deployment steps live in `AGENTS.md` → Deployment.
+- Latest production deployment (2026-12-22): `https://preddit-nu2ft8m8f-tilllind-s-projects.vercel.app`, Ready and aliased to the stable URL. Deployment steps live in `AGENTS.md` → Deployment.
 - Active production collection sources are Hacker News, TechCrunch RSS, GitHub repository search, and Product Hunt's official GraphQL API.
 - The production home and `sw.js?v=8` returned HTTP 200 after deployment; unauthenticated collection correctly returned HTTP 401.
 - Latest measured end-to-end refresh: about 43 seconds locally on 2026-12-20 (20 items, Alibaba Cloud Bailian `deepseek-v4.1-flash-1214`, `reasoning_effort: high`). Model latency varies.
@@ -239,7 +239,8 @@ The core workflow is manual refresh rather than scheduled reports:
 - 收藏库往返：`FeedApp` 记录详情来源（`returnToFavoritesRef`），从收藏库打开的详情在 popstate 关闭后重新打开收藏库；从信息流打开的不受影响。
 - 契约：`DESIGN.md` 布局（帖子行标签、详情焦点、收藏库重开）与变更记录已更新。
 - Verification: `npx vitest run` 30 files / 160 tests passed（新增 `post-detail.test.tsx` 焦点用例、`feed-app.test.tsx` 收藏库往返 3 用例含前进导航，更新 post-list 标签断言）；`npx tsc --noEmit`；`npm run lint -- --max-warnings=0`；`npm run build`。Local production build + headless Edge CDP（1440×900 与 390×844，mock feed）14 项断言全过（证据在 gitignored `output/motion-check/results-3.json`、`mobile-detail-noring.png`、`mobile-favorites-reopened.png`）：双端标签 `PH · Prod launches`；详情打开 activeElement 为 H1、零 focus-visible 按钮；收藏库打开→进详情→返回→收藏库重开（连续两次）、从信息流打开返回不重开；关闭收藏库正常；键盘 Tab 描边仍在；无 console 错误。
-- Not done: iOS 真机 Safari 的焦点行为未实测；git commit/push 与 Vercel 部署未执行，等用户指示。
+- Released 2026-12-22: `https://preddit-nu2ft8m8f-tilllind-s-projects.vercel.app`, aliased to https://preddit-indol.vercel.app; source commit `2e67fdb` on `origin/main`. Post-deploy checks: home 200 with SSR skeleton and no misleading empty text; `sw.js?v=8` serves `preddit-shell-v8`; deployed CSS chunk contains `.category-thumb` and `.detail-article h1:focus{outline:none}`; deployed JS chunk contains `Prod launches`; unauthenticated `POST /api/collect` and `GET /api/hn-link/hn_1` return 401; authenticated `POST /api/refresh` (merged-path body with `seenIds`) returned 200 in 41.3s with `translationStatus: "translated"`, cache version `2026-12-20-signal-v2:deepseek-v4.1-flash-1214`, 20 items from hackernews/techcrunch/github/producthunt. Note for future checks: an empty `{}` refresh body falls into the legacy HN path and fails with 502 `TRANSLATION_FAILED` ("Translation accepts at most 25 posts"); the app always sends `seenIds`.
+- Not done: iOS 真机 Safari 的焦点行为未实测。
 
 ## Known limitations and risks
 
