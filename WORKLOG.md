@@ -253,6 +253,12 @@ The core workflow is manual refresh rather than scheduled reports:
 - Released 2026-12-22 (tune, 绿带版): `https://preddit-3mbzbom6p-tilllind-s-projects.vercel.app`, aliased to https://preddit-indol.vercel.app; source commit `ab08fb9` on `origin/main`. Post-deploy checks: home 200 with SSR skeleton and no misleading empty text; `sw.js?v=8` serves `preddit-shell-v8`; deployed CSS carries `--ink2` wordmark color, `#3fb950b3` green band, `42.5%–57.5%` stops and `72.5%` idle hold on a 4s cycle; unauthenticated `POST /api/collect`, `GET /api/hn-link/hn_1`, `POST /api/refresh` return 401; authenticated `POST /api/refresh` (merged-path body) returned 200 in 34.5s with `translationStatus: "translated"`, cache version `2026-12-20-signal-v2:deepseek-v4.1-flash-1214`, 20 items from hackernews/techcrunch/github/producthunt.
 - Not done: 调参后 iPhone 真机复看未做（首版已被用户确认在 iPhone Safari 可见、渲染正常）。
 
+## Solid top bars — 2026-12-22
+
+- 用户裁定：去掉吸顶毛玻璃（参考 Hyperliquid 顶部现状）。`globals.css`：`.feed-header` 与 `.detail-bar` 的 `background: var(--bar-bg)` ＋ `-webkit-backdrop-filter / backdrop-filter: blur(16px) saturate(140%)` 改为 `background: var(--bg)`；`--bar-bg` token 删除；文件头注释同步。`DESIGN.md` 色彩与职责登记改为三处（收藏库遮罩 `blur(4px)` 与弹层顶投影、简报卡渐变保留），布局两处改「实底 `--bg`」，变更记录已记。
+- Verification: `npx vitest run` 30 files / 163 tests passed；`npx tsc --noEmit`；`npm run lint -- --max-warnings=0`；`npm run build`。Local production build + headless Edge CDP 6 项断言全过（`output/motion-check/results-7.json`、`header-solid-scrolled.png`）：`.feed-header` / `.detail-bar` `backdropFilter` 为 `none`、`background` 为 `rgb(13, 15, 18)`、滚动 520px 后 header 仍 `top=0` 实底遮挡、`.sheet-backdrop` 仍 `blur(4px)`、移动端同样实底无溢出、无 console 错误。
+- Not done: git commit/push 与 Vercel 部署未执行。
+
 ## Known limitations and risks
 
 - Reddit RSS is deliberately inactive because Vercel cannot reliably fetch it. Reddit community coverage will not return until an approved API provider is implemented.

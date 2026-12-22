@@ -1,7 +1,7 @@
 /*
  * Preddit 产出契约见 DESIGN.md；上级基线为 Personal-System 设计基线（深底九档中性灰＋语义色）。
  * 字形：中文正文无衬线，元信息等宽；配色中性灰深底，颜色只给判断。
- * 2026-12-22 用户裁定：渐变、投影、毛玻璃可用；本文件用在吸顶栏、遮罩、弹层与简报卡。
+ * 2026-12-22 用户裁定：渐变、投影、毛玻璃可用；本文件用在遮罩、弹层与简报卡（吸顶栏已改实底 --bg）。
  */
 
 :root {
@@ -18,7 +18,6 @@
   --green: #3fb950;
   --red: #f85149;
   --amber: #d29922;
-  --bar-bg: rgb(13 15 18 / 92%);
   --shadow-sheet: 0 -12px 32px rgb(0 0 0 / 45%);
   --font-terminal: "Cascadia Mono", Consolas, ui-monospace, "SF Mono", Menlo,
     Monaco, "Liberation Mono", monospace;
@@ -118,9 +117,7 @@ a {
   margin: 0 -16px;
   padding: calc(8px + env(safe-area-inset-top)) 16px 8px;
   border-bottom: 1px solid var(--line);
-  background: var(--bar-bg);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  backdrop-filter: blur(16px) saturate(140%);
+  background: var(--bg);
 }
 
 .feed-brand {
@@ -939,9 +936,7 @@ a {
   min-height: calc(60px + env(safe-area-inset-top));
   align-items: center;
   border-bottom: 1px solid var(--line);
-  background: var(--bar-bg);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  backdrop-filter: blur(16px) saturate(140%);
+  background: var(--bg);
   padding: env(safe-area-inset-top) 16px 0;
 }
 
