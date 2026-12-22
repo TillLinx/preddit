@@ -18,7 +18,7 @@ The core workflow is manual refresh rather than scheduled reports:
 
 - Stable production URL: https://preddit-indol.vercel.app
 - Vercel project: `tilllind-s-projects/preddit`
-- Latest production deployment (2026-12-22): `https://preddit-7ll00r43n-tilllind-s-projects.vercel.app`, Ready and aliased to the stable URL. Deployment steps live in `AGENTS.md` → Deployment.
+- Latest production deployment (2026-12-22): `https://preddit-42c0qduqw-tilllind-s-projects.vercel.app`, Ready and aliased to the stable URL. Deployment steps live in `AGENTS.md` → Deployment.
 - Active production collection sources are Hacker News, TechCrunch RSS, GitHub repository search, and Product Hunt's official GraphQL API.
 - The production home and `sw.js?v=8` returned HTTP 200 after deployment; unauthenticated collection correctly returned HTTP 401.
 - Latest measured end-to-end refresh: about 43 seconds locally on 2026-12-20 (20 items, Alibaba Cloud Bailian `deepseek-v4.1-flash-1214`, `reasoning_effort: high`). Model latency varies.
@@ -258,7 +258,8 @@ The core workflow is manual refresh rather than scheduled reports:
 - 用户裁定：去掉吸顶毛玻璃（参考 Hyperliquid 顶部现状）。`globals.css`：`.feed-header` 与 `.detail-bar` 的 `background: var(--bar-bg)` ＋ `-webkit-backdrop-filter / backdrop-filter: blur(16px) saturate(140%)` 改为 `background: var(--bg)`；`--bar-bg` token 删除；文件头注释同步。`DESIGN.md` 色彩与职责登记改为三处（收藏库遮罩 `blur(4px)` 与弹层顶投影、简报卡渐变保留），布局两处改「实底 `--bg`」，变更记录已记。
 - 追加（同日，用户真机反馈 PWA 里仍是模糊）：根因是 iOS 26 对主屏 standalone 的 Liquid Glass 顶部「scroll edge effect」——`apple-mobile-web-app-status-bar-style: black-translucent` 让页面画到状态栏下，系统往那一条叠模糊；Safari 内无此带，与缓存/部署无关（已核线上 CSS 无 blur、首页 no-store；彻底重开 PWA 仍复现）。无 CSS/meta 开关可关；修法：`layout.tsx` 的 `statusBarStyle` 改 `"default"`（内容从状态栏下方开始，状态栏由 `theme-color #0d0f12` 上色，manifest `theme_color` 已一致），`other["apple-mobile-web-app-capable"]="yes"` 补齐；保留 `viewport-fit=cover`；`globals.css` 末尾加 `@media (display-mode: standalone) { html { min-height: calc(100% + env(safe-area-inset-top)); } }` 给 black-translucent 旧安装补底部白条（新安装 inset=0 空转）。**iOS 只在添加主屏图标时读取这些 meta 并缓存：现有图标必须删除后重新添加才生效。**
 - Verification: `npx vitest run` 30 files / 163 tests passed；`npx tsc --noEmit`；`npm run lint -- --max-warnings=0`；`npm run build`。Local production build + headless Edge CDP 6 项断言全过（`output/motion-check/results-7.json`、`header-solid-scrolled.png`）：`.feed-header` / `.detail-bar` `backdropFilter` 为 `none`、`background` 为 `rgb(13, 15, 18)`、滚动 520px 后 header 仍 `top=0` 实底遮挡、`.sheet-backdrop` 仍 `blur(4px)`、移动端同样实底无溢出、无 console 错误。
-- Not done: 改后的主屏安装需用户删旧图标重加后真机确认。
+- Released 2026-12-22 (status-bar fix): `https://preddit-42c0qduqw-tilllind-s-projects.vercel.app`, aliased to https://preddit-indol.vercel.app; source commit `6a7050d` on `origin/main`. Post-deploy checks: home 200 with SSR skeleton and no misleading empty text; head emits `apple-mobile-web-app-status-bar-style: default` (zero `black-translucent`), `theme-color #0d0f12`, both `apple-mobile-web-app-capable` and `mobile-web-app-capable`, `viewport-fit=cover`; `sw.js?v=8` serves `preddit-shell-v8`; unauthenticated `POST /api/collect`, `GET /api/hn-link/hn_1`, `POST /api/refresh` return 401; authenticated `POST /api/refresh` (merged-path body) returned 200 in 38.7s with `translationStatus: "translated"`, cache version `2026-12-20-signal-v2:deepseek-v4.1-flash-1214`, 20 items from hackernews/techcrunch/github/producthunt.
+- Not done: 改后的主屏安装需用户删旧图标重加后真机确认（iOS 只在添加主屏图标时读取这些 meta 并缓存）。
 
 ## Known limitations and risks
 
