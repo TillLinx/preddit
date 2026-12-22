@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 import type { RedditPost } from "../reddit/types";
 import {
   feedFingerprint,
+  isCachedKeywords,
+  isFeedKeyword,
+  keywordCacheVersion,
   postFingerprint,
   reusableTranslationsForPosts,
   translationCacheVersion,
@@ -38,11 +41,37 @@ describe("translation cache protocol", () => {
     );
   });
 
-  it("reuses a briefing when the selected content is merely reordered", () => {
+  it("reuses a keyword digest when the selected content is merely reordered", () => {
     const first = post();
     const second = post({ id: "hn_2", permalink: "https://example.com/second" });
 
     expect(feedFingerprint([first, second])).toBe(feedFingerprint([second, first]));
+  });
+
+  it("versions the keyword digest separately from per-post translations", () => {
+    expect(keywordCacheVersion()).not.toBe(translationCacheVersion());
+    expect(keywordCacheVersion("m")).toBe(`${keywordCacheVersion().split(":")[0]}:m`);
+    expect(translationCacheVersion("m")).toBe(`${translationCacheVersion().split(":")[0]}:m`);
+  });
+
+  it("validates cached keyword digests and rejects the retired briefing shape", () => {
+    const digest = {
+      feedSignature: "f_1",
+      cacheVersion: "v",
+      keywords: [{ term: "AI 编程", postIds: ["hn_1"] }],
+    };
+
+    expect(isFeedKeyword({ term: "AI 编程", postIds: ["hn_1"] })).toBe(true);
+    expect(isFeedKeyword({ term: "   ", postIds: ["hn_1"] })).toBe(false);
+    expect(isFeedKeyword({ term: "AI 编程", postIds: [""] })).toBe(false);
+    expect(isFeedKeyword({ term: "AI 编程" })).toBe(false);
+    expect(isCachedKeywords(digest)).toBe(true);
+    expect(isCachedKeywords({ ...digest, keywords: [{ term: "AI 编程" }] })).toBe(false);
+    expect(isCachedKeywords({ feedSignature: "f_1", keywords: digest.keywords })).toBe(false);
+    expect(
+      isCachedKeywords({ feedSignature: "f_1", cacheVersion: "v", briefing: {} }),
+    ).toBe(false);
+    expect(isCachedKeywords(null)).toBe(false);
   });
 
   it("only returns entries whose source text and prompt version still match", () => {

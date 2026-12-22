@@ -35,13 +35,13 @@ export interface PostTranslation {
   category: TranslationCategory;
 }
 
-export interface FeedBriefing {
-  titleZh: string;
-  summaryZh: string;
+export interface FeedKeyword {
+  term: string;
+  postIds: string[];
 }
 
 export interface TranslationResult {
-  briefing: FeedBriefing;
+  keywords: FeedKeyword[];
   translations: PostTranslation[];
 }
 

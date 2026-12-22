@@ -3,7 +3,8 @@ import { NextResponse } from "next/server";
 import { matchesAccessCode } from "@/lib/auth/access-code";
 import {
   feedFingerprint,
-  translationCacheVersion,
+  isCachedKeywords,
+  keywordCacheVersion,
 } from "@/lib/feed/cache-protocol";
 import { verifiesCollectionToken } from "@/lib/feed/collection-token";
 import {
@@ -16,7 +17,7 @@ import {
   asRedditFeedResult,
   parseCollectedRefreshRequest,
 } from "@/lib/feed/refresh-request";
-import type { CachedBriefing } from "@/lib/feed/cache-protocol";
+import type { CachedKeywords } from "@/lib/feed/cache-protocol";
 import type { TranslationCacheEntry } from "@/lib/feed/cache-protocol";
 import { parseTranslationCache } from "@/lib/feed/translation-cache";
 import { enrichSelectedPosts } from "@/lib/enrichment/external-page";
@@ -132,30 +133,27 @@ export async function POST(request: Request) {
             typeof (entry as TranslationCacheEntry).postId === "string",
         ).slice(0, 200))
       : [];
-    const rawBriefing = (body as { cachedBriefing?: unknown }).cachedBriefing;
-    const cachedBriefing: CachedBriefing | null =
-      typeof rawBriefing === "object" &&
-      rawBriefing !== null &&
-      typeof (rawBriefing as CachedBriefing).feedSignature === "string"
-        ? (rawBriefing as CachedBriefing)
-        : null;
+    const rawKeywords = (body as { cachedKeywords?: unknown }).cachedKeywords;
+    const cachedKeywords: CachedKeywords | null = isCachedKeywords(rawKeywords)
+      ? rawKeywords
+      : null;
 
     try {
       const collected = await collectPosts(providers(), seenIds);
       const posts = await enrichSelectedPosts(collected.posts);
-      const cacheVersion = translationCacheVersion(process.env.DASHSCOPE_MODEL);
+      const keywordVersion = keywordCacheVersion(process.env.DASHSCOPE_MODEL);
       const signature = feedFingerprint(posts);
-      const effectiveBriefing =
-        cachedBriefing?.cacheVersion === cacheVersion &&
-        cachedBriefing.feedSignature === signature
-          ? cachedBriefing
+      const effectiveKeywords =
+        cachedKeywords?.cacheVersion === keywordVersion &&
+        cachedKeywords.feedSignature === signature
+          ? cachedKeywords
           : null;
 
       const result = await refreshCollectedFeed(
         { fetchedAt: collected.fetchedAt, source: collected.source, posts },
         translator,
         cachedTranslations,
-        effectiveBriefing,
+        effectiveKeywords,
         process.env.DASHSCOPE_MODEL,
       );
       return NextResponse.json(result);
@@ -191,7 +189,7 @@ export async function POST(request: Request) {
           asRedditFeedResult(collectedRequest.collection),
           translator,
           collectedRequest.cachedTranslations,
-          collectedRequest.cachedBriefing,
+          collectedRequest.cachedKeywords,
           process.env.DASHSCOPE_MODEL,
         ),
       );

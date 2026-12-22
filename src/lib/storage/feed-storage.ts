@@ -1,4 +1,5 @@
 import type { FeedItem, FeedResponse } from "../feed/refresh";
+import { isFeedKeyword } from "../feed/cache-protocol";
 import { contentSources } from "../reddit/types";
 import { signalLevels, translationCategories } from "../translation/types";
 import {
@@ -75,11 +76,12 @@ export const isFeedItem = (value: unknown): value is FeedItem => {
 export const isFeedResponse = (value: unknown): value is FeedResponse => {
   if (!isRecord(value) || !Array.isArray(value.items)) return false;
 
-  const hasBriefing =
-    value.briefing === null ||
-    (isRecord(value.briefing) &&
-      hasString(value.briefing, "titleZh") &&
-      hasString(value.briefing, "summaryZh"));
+  // Older device caches predate keywords (they carried a briefing instead);
+  // missing keywords stay valid so those snapshots survive the upgrade.
+  const hasKeywords =
+    value.keywords === undefined ||
+    value.keywords === null ||
+    (Array.isArray(value.keywords) && value.keywords.every(isFeedKeyword));
 
   return (
     hasString(value, "refreshedAt") &&
@@ -91,7 +93,7 @@ export const isFeedResponse = (value: unknown): value is FeedResponse => {
         ))) &&
     (value.translationStatus === "translated" ||
       value.translationStatus === "not_configured") &&
-    hasBriefing &&
+    hasKeywords &&
     value.items.every(isFeedItem)
   );
 };

@@ -1,15 +1,16 @@
 import { dedupePosts } from "../posts/dedupe";
 import type { FeedSource, RedditFeedResult, RedditPost, RedditProvider } from "../reddit/types";
 import type {
-  FeedBriefing,
+  FeedKeyword,
   PostTranslation,
   Translator,
 } from "../translation/types";
 import {
   feedFingerprint,
+  keywordCacheVersion,
   reusableTranslationsForPosts,
   translationCacheVersion,
-  type CachedBriefing,
+  type CachedKeywords,
   type TranslationCacheEntry,
 } from "./cache-protocol";
 
@@ -33,7 +34,8 @@ export interface FeedResponse {
   fetchedAt: string;
   source: FeedSource;
   translationStatus: TranslationStatus;
-  briefing: FeedBriefing | null;
+  keywords?: FeedKeyword[] | null;
+  keywordCacheVersion?: string;
   items: FeedItem[];
   feedSignature?: string;
   translationCacheVersion?: string;
@@ -86,8 +88,9 @@ const enrichPosts = async (
   feed: RedditFeedResult,
   translator: Translator | null,
   reusableTranslations: PostTranslation[],
-  cachedBriefing: CachedBriefing | null,
+  cachedKeywords: CachedKeywords | null,
   cacheVersion: string,
+  keywordVersion: string,
 ): Promise<FeedResponse> => {
   const posts = dedupePosts(feed.posts);
   const signature = feedFingerprint(posts);
@@ -102,14 +105,15 @@ const enrichPosts = async (
   });
   const canReuseCompleteResult =
     translator !== null &&
-    cachedBriefing?.cacheVersion === cacheVersion &&
-    cachedBriefing.feedSignature === signature &&
+    cachedKeywords?.cacheVersion === keywordVersion &&
+    cachedKeywords.feedSignature === signature &&
     orderedReusable.length === posts.length;
-  const translationResult = canReuseCompleteResult
-    ? { briefing: cachedBriefing.briefing, translations: orderedReusable }
-    : translator
-      ? await translator.translate(posts, orderedReusable)
-      : null;
+  const translationResult =
+    canReuseCompleteResult && cachedKeywords
+      ? { keywords: cachedKeywords.keywords, translations: orderedReusable }
+      : translator
+        ? await translator.translate(posts, orderedReusable)
+        : null;
   const translationsById = new Map(
     (translationResult?.translations ?? []).map((translation) => [
       translation.redditId,
@@ -131,7 +135,8 @@ const enrichPosts = async (
     fetchedAt: feed.fetchedAt,
     source: feedSource(feed, posts),
     translationStatus: translator ? "translated" : "not_configured",
-    briefing: translationResult?.briefing ?? null,
+    keywords: translationResult?.keywords ?? null,
+    keywordCacheVersion: keywordVersion,
     items: posts.map((post) => ({
       ...post,
       translation: translationsById.get(post.id) ?? null,
@@ -146,13 +151,21 @@ export const refreshCollectedFeed = async (
   feed: RedditFeedResult,
   translator: Translator | null,
   cacheEntries: TranslationCacheEntry[] = [],
-  cachedBriefing: CachedBriefing | null = null,
+  cachedKeywords: CachedKeywords | null = null,
   model?: string,
 ): Promise<FeedResponse> => {
   const posts = dedupePosts(feed.posts);
   const cacheVersion = translationCacheVersion(model);
+  const keywordVersion = keywordCacheVersion(model);
   const reusable = reusableTranslationsForPosts(posts, cacheEntries, cacheVersion);
-  return enrichPosts({ ...feed, posts }, translator, reusable, cachedBriefing, cacheVersion);
+  return enrichPosts(
+    { ...feed, posts },
+    translator,
+    reusable,
+    cachedKeywords,
+    cacheVersion,
+    keywordVersion,
+  );
 };
 
 export const refreshFeed = async (
@@ -164,19 +177,28 @@ export const refreshFeed = async (
   const feed = await provider.fetchPosts();
   const posts = dedupePosts(feed.posts);
   const cacheVersion = translationCacheVersion(model);
+  const keywordVersion = keywordCacheVersion(model);
   const reusable =
     previousFeed?.translationCacheVersion === cacheVersion
       ? legacyReusableTranslations(posts, previousFeed)
       : [];
-  const cachedBriefing =
-    previousFeed?.briefing &&
-    previousFeed.translationCacheVersion === cacheVersion &&
-    previousFeed.feedSignature === feedFingerprint(posts)
+  const signature = feedFingerprint(posts);
+  const cachedKeywords =
+    previousFeed?.keywords?.length &&
+    previousFeed.keywordCacheVersion === keywordVersion &&
+    previousFeed.feedSignature === signature
       ? {
-          feedSignature: previousFeed.feedSignature,
-          cacheVersion,
-          briefing: previousFeed.briefing,
+          feedSignature: signature,
+          cacheVersion: keywordVersion,
+          keywords: previousFeed.keywords,
         }
       : null;
-  return enrichPosts({ ...feed, posts }, translator, reusable, cachedBriefing, cacheVersion);
+  return enrichPosts(
+    { ...feed, posts },
+    translator,
+    reusable,
+    cachedKeywords,
+    cacheVersion,
+    keywordVersion,
+  );
 };

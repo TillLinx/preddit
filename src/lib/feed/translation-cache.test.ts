@@ -8,7 +8,7 @@ const feed: FeedResponse = {
   fetchedAt: "2026-07-19T05:59:00.000Z",
   source: "hackernews",
   translationStatus: "translated",
-  briefing: { titleZh: "简报", summaryZh: "摘要" },
+  keywords: [{ term: "产品发布", postIds: ["hn_1"] }],
   items: [
     {
       id: "hn_1",

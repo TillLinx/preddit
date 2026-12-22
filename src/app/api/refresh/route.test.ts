@@ -122,7 +122,7 @@ describe("POST /api/refresh", () => {
             collectionToken: null,
           },
           cachedTranslations: [],
-          cachedBriefing: null,
+          cachedKeywords: null,
         }),
       }),
     );

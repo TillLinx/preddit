@@ -42,7 +42,7 @@ const feed = (item: RedditPost): FeedResponse => ({
   fetchedAt: "2026-07-21T10:00:00.000Z",
   source: "hackernews",
   translationStatus: "translated",
-  briefing: { titleZh: "创业简报", summaryZh: "摘要" },
+  keywords: [{ term: "产品发布", postIds: ["hn_1"] }],
   feedSignature: "f_test",
   translationCacheVersion: translationCacheVersion(),
   items: [

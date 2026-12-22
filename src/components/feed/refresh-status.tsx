@@ -6,7 +6,7 @@ export type RefreshStage = "collecting" | "translating";
 
 const stageLabels: Record<RefreshStage, string> = {
   collecting: "正在采集信息源…",
-  translating: "正在翻译与生成简报…",
+  translating: "正在翻译与提炼关键词…",
 };
 
 export function RefreshStageIndicator({ stage }: { stage: RefreshStage }) {

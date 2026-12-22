@@ -14,7 +14,7 @@ npm run dev
 
 Each refresh collects a bounded, source-diverse feed of up to 20 items. Selection favors concrete launch, customer, market, funding, pain-point, and AI signals with source evidence, freshness, and engagement; generic popularity alone is excluded. The device tracks recent IDs and labels new discoveries separately from continuing signals.
 
-Translations are cached locally by source text and translation prompt/model version. Unchanged items are not retranslated. When a feed changes, the translation model (Alibaba Cloud Bailian / DashScope, `deepseek-v4.1-flash-1214` with `reasoning_effort: high`) receives raw text only for cache misses; the one global briefing uses bounded Chinese summaries and evidence rather than resending cached original bodies.
+Translations are cached locally by source text and translation prompt/model version. Unchanged items are not retranslated. When a feed changes, the translation model (Alibaba Cloud Bailian / DashScope, `deepseek-v4.1-flash-1214` with `reasoning_effort: high`) receives raw text only for cache misses; one global keyword extraction then picks the day's keywords from bounded Chinese summaries and evidence (with the supporting post ids) rather than resending cached original bodies. The home page turns those keywords into a ranked heat list: bar length is post coverage, and green/amber signal counts mark the keywords that include strong or watch signals.
 
 ## Device-local data
 

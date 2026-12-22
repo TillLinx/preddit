@@ -29,7 +29,7 @@ const feed: FeedResponse = {
   fetchedAt: "2026-07-19T09:59:00.000Z",
   source: "rss",
   translationStatus: "translated",
-  briefing: { titleZh: "今日简报", summaryZh: "一条值得关注的内容。" },
+  keywords: [{ term: "实用工具", postIds: ["t3_abc"] }],
   items: [
     {
       id: "t3_abc",
@@ -55,11 +55,43 @@ const feed: FeedResponse = {
 };
 
 describe("feed storage", () => {
-  it("round-trips a feed including its briefing", () => {
+  it("round-trips a feed including its keyword digest", () => {
     const storage = new MemoryStorage();
 
     expect(writeFeed(storage, feed)).toEqual({ ok: true });
     expect(readFeed(storage)).toEqual(feed);
+  });
+
+  it("keeps an older cached feed that predates keywords valid", () => {
+    const storage = new MemoryStorage();
+    const legacyFeed: FeedResponse = { ...feed };
+    delete legacyFeed.keywords;
+    storage.values.set(
+      FEED_STORAGE_KEY,
+      JSON.stringify({
+        ...legacyFeed,
+        briefing: { titleZh: "今日简报", summaryZh: "旧简报正文。" },
+      }),
+    );
+
+    expect(readFeed(storage)).toMatchObject({
+      refreshedAt: feed.refreshedAt,
+      items: feed.items,
+    });
+    expect(readFeed(storage)?.keywords).toBeUndefined();
+  });
+
+  it("rejects a cached feed whose keywords are malformed", () => {
+    const storage = new MemoryStorage();
+    storage.values.set(
+      FEED_STORAGE_KEY,
+      JSON.stringify({
+        ...feed,
+        keywords: [{ term: "", postIds: ["t3_abc"] }],
+      }),
+    );
+
+    expect(readFeed(storage)).toBeNull();
   });
 
   it("returns null for malformed JSON or an invalid cached feed", () => {

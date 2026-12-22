@@ -1,7 +1,8 @@
 /*
  * Preddit 产出契约见 DESIGN.md；上级基线为 Personal-System 设计基线（深底九档中性灰＋语义色）。
  * 字形：中文正文无衬线，元信息等宽；配色中性灰深底，颜色只给判断。
- * 2026-12-22 用户裁定：渐变、投影、毛玻璃可用；本文件用在遮罩、弹层与简报卡（吸顶栏已改实底 --bg）。
+ * 2026-12-22 用户裁定：渐变、投影、毛玻璃可用；本文件用在遮罩与弹层（吸顶栏已改实底 --bg；
+ * 简报卡渐变随简报退役，2026-12-23 关键词热力卡为实底 --surface）。
  */
 
 :root {
@@ -429,42 +430,105 @@ a {
   color: var(--ink);
 }
 
-/* ── Briefing ──────────────────────────────────────────────────────── */
+/* ── Keyword heat ──────────────────────────────────────────────────── */
 
-.briefing {
+.keyword-heat {
   margin: 24px 0 16px;
   border: 1px solid var(--line);
   border-radius: 6px;
-  background: linear-gradient(180deg, var(--surface2) 0%, var(--surface) 72%);
-  padding: 16px 16px 20px;
+  background: var(--surface);
+  padding: 16px;
 }
 
-.briefing > p {
-  margin: 0 0 8px;
-  color: var(--mut);
-  font-family: var(--font-terminal);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-}
-
-.briefing h2 {
+.keyword-heat-title {
   margin: 0;
   color: var(--ink);
   font-size: 18px;
   font-weight: 700;
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
-.briefing div {
-  max-width: 49em;
-  margin-top: 8px;
+.keyword-heat-caption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 4px 0 0;
+  color: var(--mut);
+  font-family: var(--font-terminal);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+.keyword-heat-list {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.keyword-row {
+  display: grid;
+  gap: 4px;
+}
+
+.keyword-row-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.keyword-term {
+  min-width: 0;
   color: var(--ink);
   font-size: 13px;
-  line-height: 1.8;
-  white-space: pre-line;
-  text-align: justify;
-  text-justify: inter-ideograph;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.keyword-meta {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--mut);
+  font-family: var(--font-terminal);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.keyword-signal[data-signal="strong"] {
+  color: var(--green);
+  font-weight: 600;
+}
+
+.keyword-signal[data-signal="watch"] {
+  color: var(--amber);
+  font-weight: 600;
+}
+
+.keyword-bar {
+  display: block;
+  overflow: hidden;
+  height: 6px;
+  background: var(--line);
+}
+
+.keyword-bar-fill {
+  display: block;
+  min-width: 2px;
+  height: 100%;
+  background: var(--mut);
+}
+
+.keyword-heat-fallback {
+  margin: 24px 0 16px;
+  color: var(--mut);
+  font-size: 12px;
 }
 
 .feed-intelligence-meta {

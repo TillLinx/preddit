@@ -12,6 +12,7 @@ import {
 import { useHydrated } from "@/components/use-hydrated";
 import { useLocalStorage } from "@/components/use-local-storage";
 import { CategoryFilter } from "@/components/feed/category-filter";
+import { KeywordHeat } from "@/components/feed/keyword-heat";
 import { PostList } from "@/components/feed/post-list";
 import {
   RefreshStatus,
@@ -22,7 +23,7 @@ import {
 import { FavoritesSheet } from "@/components/favorites/favorites-sheet";
 import { useFavorites } from "@/components/favorites/use-favorites";
 import { PostDetail } from "@/components/post/post-detail";
-import type { CachedBriefing } from "@/lib/feed/cache-protocol";
+import type { CachedKeywords } from "@/lib/feed/cache-protocol";
 import type { FeedItem, FeedResponse } from "@/lib/feed/refresh";
 import {
   feedCategoryHref,
@@ -214,12 +215,12 @@ export function FeedApp({
       const allCachedEntries = readTranslationCacheFromBrowser(
         feed?.translationCacheVersion ?? "",
       );
-      const cachedBriefing: CachedBriefing | null =
-        feed?.briefing && feed.feedSignature && feed.translationCacheVersion
+      const cachedKeywords: CachedKeywords | null =
+        feed?.keywords?.length && feed.feedSignature && feed.keywordCacheVersion
           ? {
               feedSignature: feed.feedSignature,
-              cacheVersion: feed.translationCacheVersion,
-              briefing: feed.briefing,
+              cacheVersion: feed.keywordCacheVersion,
+              keywords: feed.keywords,
             }
           : null;
 
@@ -230,7 +231,7 @@ export function FeedApp({
         body: JSON.stringify({
           seenIds,
           cachedTranslations: allCachedEntries,
-          cachedBriefing,
+          cachedKeywords,
         }),
         headers,
       });
@@ -500,12 +501,12 @@ export function FeedApp({
         <FeedSkeleton />
       ) : (
         <>
-          {feed?.briefing ? (
-            <section className="briefing" aria-labelledby="briefing-title">
-              <p>DAILY BRIEFING</p>
-              <h2 id="briefing-title">{feed.briefing.titleZh}</h2>
-              <div>{feed.briefing.summaryZh}</div>
-            </section>
+          {feed ? (
+            <KeywordHeat
+              keywords={feed.keywords}
+              items={feed.items}
+              refreshedAt={feed.refreshedAt}
+            />
           ) : null}
 
           {feed?.stats ? (
@@ -517,7 +518,7 @@ export function FeedApp({
 
           {loadState === "loading" && refreshStage && feed ? (
             <p className="translation-notice" role="status">
-              {refreshStage === "collecting" ? "正在采集信息源…" : "正在翻译与生成简报…"}
+              {refreshStage === "collecting" ? "正在采集信息源…" : "正在翻译与提炼关键词…"}
             </p>
           ) : null}
 

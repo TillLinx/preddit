@@ -2,7 +2,7 @@ import type { FeedSource, RedditFeedResult, RedditPost } from "../reddit/types";
 import { contentSources } from "../reddit/types";
 import { isRedditPost } from "../reddit/validation";
 import { signalLevels, translationCategories } from "../translation/types";
-import type { CachedBriefing, TranslationCacheEntry } from "./cache-protocol";
+import { isCachedKeywords, type CachedKeywords, type TranslationCacheEntry } from "./cache-protocol";
 
 export interface RefreshCollection {
   fetchedAt: string;
@@ -26,7 +26,7 @@ export interface CollectedFeedResponse extends RefreshCollection {
 export interface CollectedRefreshRequest {
   collection: RefreshCollection;
   cachedTranslations: TranslationCacheEntry[];
-  cachedBriefing: CachedBriefing | null;
+  cachedKeywords: CachedKeywords | null;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -66,14 +66,6 @@ const isCacheEntry = (value: unknown): value is TranslationCacheEntry =>
   hasString(value, "cachedAt") &&
   hasString(value, "lastUsedAt") &&
   isTranslation(value.translation);
-
-const isBriefing = (value: unknown): value is CachedBriefing =>
-  isRecord(value) &&
-  hasString(value, "feedSignature") &&
-  hasString(value, "cacheVersion") &&
-  isRecord(value.briefing) &&
-  hasString(value.briefing, "titleZh") &&
-  hasString(value.briefing, "summaryZh");
 
 export const asRedditFeedResult = (collection: RefreshCollection): RedditFeedResult => ({
   fetchedAt: collection.fetchedAt,
@@ -139,13 +131,13 @@ export const parseCollectedRefreshRequest = (
     !Array.isArray(value.cachedTranslations) ||
     value.cachedTranslations.length > 25 ||
     !value.cachedTranslations.every(isCacheEntry) ||
-    (value.cachedBriefing !== null && !isBriefing(value.cachedBriefing))
+    (value.cachedKeywords !== null && !isCachedKeywords(value.cachedKeywords))
   ) {
     return null;
   }
   return {
     collection: collection as unknown as RefreshCollection,
     cachedTranslations: value.cachedTranslations as TranslationCacheEntry[],
-    cachedBriefing: value.cachedBriefing as CachedBriefing | null,
+    cachedKeywords: value.cachedKeywords as CachedKeywords | null,
   };
 };

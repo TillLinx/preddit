@@ -8,6 +8,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { FeedApp } from "./feed-app";
+import { keywordCacheVersion } from "@/lib/feed/cache-protocol";
 import type { FeedItem, FeedResponse } from "@/lib/feed/refresh";
 import {
   FAVORITES_STORAGE_KEY,
@@ -41,7 +42,7 @@ const feed: FeedResponse = {
   fetchedAt: "2026-07-21T02:00:00.000Z",
   source: "mixed",
   translationStatus: "translated",
-  briefing: null,
+  keywords: null,
   items: [item],
 };
 
@@ -224,5 +225,42 @@ describe("FeedApp wordmark signal sweep", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     expect(wordmark).toHaveAttribute("data-motion", "idle");
+  });
+});
+
+describe("FeedApp keyword heat", () => {
+  it("renders the cached keyword digest and sends it back on refresh", async () => {
+    const keywords = [{ term: "AI 编程", postIds: ["techcrunch_7"] }];
+    const cachedFeed: FeedResponse = {
+      ...feed,
+      keywords,
+      keywordCacheVersion: keywordCacheVersion(),
+      feedSignature: "f_cached",
+    };
+    localStorage.setItem(FEED_STORAGE_KEY, JSON.stringify(cachedFeed));
+    const sent: { body?: { cachedKeywords?: unknown } } = {};
+    const fetchMock = vi.fn(async (...args: Parameters<typeof fetch>) => {
+      sent.body = JSON.parse(String(args[1]?.body)) as {
+        cachedKeywords?: unknown;
+      };
+      return { ok: true, status: 200, json: async () => cachedFeed };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { container } = render(<FeedApp />);
+
+    expect(container.querySelector(".keyword-heat-title")).toHaveTextContent(
+      "今日关键 · AI 编程",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "刷新内容" }));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(sent.body?.cachedKeywords).toEqual({
+      feedSignature: "f_cached",
+      cacheVersion: keywordCacheVersion(),
+      keywords,
+    });
   });
 });
