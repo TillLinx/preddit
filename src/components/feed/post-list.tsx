@@ -62,7 +62,9 @@ export const PostList = memo(function PostList({
                 {item.translation?.titleZh ?? item.title}
               </Link>
             </h2>
-            <p>{item.translation?.summaryZh || item.body || item.title}</p>
+            <p className={item.translation?.summaryZh ? undefined : "is-raw"}>
+              {item.translation?.summaryZh || item.body || item.title}
+            </p>
           </article>
         </li>
       ))}

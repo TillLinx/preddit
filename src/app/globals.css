@@ -583,6 +583,11 @@ a {
   -webkit-line-clamp: 2;
 }
 
+.post-row p.is-raw {
+  text-align: left;
+  text-justify: auto;
+}
+
 .feed-empty,
 .filter-empty {
   display: grid;
@@ -973,6 +978,11 @@ a {
   overflow-wrap: anywhere;
   text-align: justify;
   text-justify: inter-ideograph;
+}
+
+.detail-body.is-raw {
+  text-align: left;
+  text-justify: auto;
 }
 
 .detail-original {

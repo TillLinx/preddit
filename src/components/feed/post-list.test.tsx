@@ -81,4 +81,10 @@ describe("PostList", () => {
     expect(screen.getByText("TC · Startups")).toBeInTheDocument();
     expect(screen.queryByText("GitHub · AI projects")).not.toBeInTheDocument();
   });
+
+  it("marks untranslated fallback text as raw so it stays left-aligned", () => {
+    render(<PostList items={[{ ...item, id: "hn_raw", translation: null }]} />);
+
+    expect(screen.getByText("Original body")).toHaveClass("is-raw");
+  });
 });

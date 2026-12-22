@@ -277,7 +277,13 @@ export function PostDetail({
               <p>{item.translation.evidenceZh}</p>
             </aside>
           ) : null}
-          <div className="detail-body">
+          <div
+            className={
+              item.translation?.bodyZh || !item.body
+                ? "detail-body"
+                : "detail-body is-raw"
+            }
+          >
             {item.translation?.bodyZh || item.body || "暂无正文"}
           </div>
           {item.translation && item.body ? (
