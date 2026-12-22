@@ -18,7 +18,7 @@ The core workflow is manual refresh rather than scheduled reports:
 
 - Stable production URL: https://preddit-indol.vercel.app
 - Vercel project: `tilllind-s-projects/preddit`
-- Latest production deployment (2026-12-22): `https://preddit-nu2ft8m8f-tilllind-s-projects.vercel.app`, Ready and aliased to the stable URL. Deployment steps live in `AGENTS.md` → Deployment.
+- Latest production deployment (2026-12-22): `https://preddit-5odlxnpli-tilllind-s-projects.vercel.app`, Ready and aliased to the stable URL. Deployment steps live in `AGENTS.md` → Deployment.
 - Active production collection sources are Hacker News, TechCrunch RSS, GitHub repository search, and Product Hunt's official GraphQL API.
 - The production home and `sw.js?v=8` returned HTTP 200 after deployment; unauthenticated collection correctly returned HTTP 401.
 - Latest measured end-to-end refresh: about 43 seconds locally on 2026-12-20 (20 items, Alibaba Cloud Bailian `deepseek-v4.1-flash-1214`, `reasoning_effort: high`). Model latency varies.
@@ -249,6 +249,7 @@ The core workflow is manual refresh rather than scheduled reports:
 - 测试：`feed-app.test.tsx` 新增 3 例（可访问名仅一个 preddit ＋ 详情/收藏库打开暂停、关闭恢复；`visibilitychange` 运行时切换 hidden/visible；刷新成功 idle→scanning→done→「animationend」→idle，刷新失败回 idle 不闪）。
 - Verification: `npx vitest run` 30 files / 163 tests passed；`npx tsc --noEmit`；`npm run lint -- --max-warnings=0`；`npm run build`。Local production build + headless Edge CDP（1440×900 与 390×844、mock feed）：首轮 9 项断言（`results-4.json`、`wordmark-*.png`）＋顾问复核后复验 8 项（`results-5.json`）全过：h1 与 sheen 同框 22px／--ink、高光层 `aria-hidden`、idle 7s linear、scan 1.8s、done 0.9s 后经 animationend 约 0.9s 自动回 idle、收藏库与详情打开暂停/关闭恢复、移动端无溢出、无 console 错误；红带调试层确认 `background-clip: text` 绘制正常（带约 2.4 字母宽）。
 - 亮度如实：`--ink #e8ebee` 上 70% 白约占 +16 级、done 100% 约 +23 级（顾问预设「常驻感靠节拍不靠幅度」；顾问复核不建议调，封顶已到）。
+- Released 2026-12-22: `https://preddit-5odlxnpli-tilllind-s-projects.vercel.app`, aliased to https://preddit-indol.vercel.app; source commit `e1d4d95` on `origin/main`. Post-deploy checks: home 200 with SSR skeleton and no misleading empty text; `sw.js?v=8` serves `preddit-shell-v8`; deployed CSS carries `.wordmark-sheen` and `wordmark-sheen-idle/scan/flash`; deployed JS chunk carries `wordmark-sheen-flash`; unauthenticated `POST /api/collect`, `GET /api/hn-link/hn_1`, `POST /api/refresh` return 401; authenticated `POST /api/refresh` (merged-path body) returned 200 in 34.8s with `translationStatus: "translated"`, cache version `2026-12-20-signal-v2:deepseek-v4.1-flash-1214`, 20 items from hackernews/techcrunch/github/producthunt.
 - Not done: iOS 真机 Safari 观感未实测（吸顶栏 backdrop-filter 叠 background-clip:text 的 WebKit 已知风险；翻车则退 B 逐字 opacity 方案）。
 
 ## Known limitations and risks
