@@ -18,7 +18,7 @@ The core workflow is manual refresh rather than scheduled reports:
 
 - Stable production URL: https://preddit-indol.vercel.app
 - Vercel project: `tilllind-s-projects/preddit`
-- Latest production deployment (2026-12-22): `https://preddit-42c0qduqw-tilllind-s-projects.vercel.app`, Ready and aliased to the stable URL. Deployment steps live in `AGENTS.md` → Deployment.
+- Latest production deployment (2026-12-23): `https://preddit-hr77j3eto-tilllind-s-projects.vercel.app`, Ready and aliased to the stable URL. Deployment steps live in `AGENTS.md` → Deployment.
 - Active production collection sources are Hacker News, TechCrunch RSS, GitHub repository search, and Product Hunt's official GraphQL API.
 - The production home and `sw.js?v=8` returned HTTP 200 after deployment; unauthenticated collection correctly returned HTTP 401.
 - Latest measured end-to-end refresh: about 43 seconds locally on 2026-12-20 (20 items, Alibaba Cloud Bailian `deepseek-v4.1-flash-1214`, `reasoning_effort: high`). Model latency varies.
@@ -76,7 +76,7 @@ The core workflow is manual refresh rather than scheduled reports:
 - Refresh time is inline to the left of the refresh button.
 - The header preserves `preddit`, refresh time, and icon-only actions in the order refresh, favorites, then access lock. The three compact controls use a 6px radius and tooltips; the former `AI 与创业信号` tagline and redundant post `查看详情` CTA were removed; whole-row post navigation remains intact.
 - The `preddit` wordmark uses a local industrial display-font fallback stack rather than the feed's monospace text. The former `DAILY BRIEFING` eyebrow and `今日简报` briefing card retired 2026-12-23.
-- The keyword heat card is a flat `--surface` card with a conclusion heading (`今日关键 · 词1 / 词2`), a mono caption, and ranked keyword rows: bar length is post coverage, green `M 强` / amber `K 观察` counts mark attention-worthy keywords (strong wins over watch, no badge for context-only). v1 is read-only (no click-to-filter).
+- The keyword heat card is a flat `--surface` card with a conclusion heading (`今日关键 · 词1 / 词2`), a mono caption (`按覆盖篇数` · `本轮 N 篇`), and ranked keyword rows: bar length is post coverage, green `M 强` / amber `K 观察` counts mark attention-worthy keywords (strong wins over watch, no badge for context-only). v1 is read-only (no click-to-filter). Refresh time appears only in the header, not the caption (2026-12-23 user dedupe).
 - Favorites library opens as a bottom sheet and says `数据保存于该设备`.
 - The favorites sheet uses native vertical scrolling. Full-sheet swipe-to-dismiss is intentionally absent because it intercepted touch scrolling and hid newer saved items; close remains available via the close button, backdrop, and Escape.
 - The favorites count is a bare cyan number at the star corner, not a filled badge.
@@ -270,6 +270,12 @@ The core workflow is manual refresh rather than scheduled reports:
 - Verification: `npx vitest run` 32 files / 177 tests passed; `npx tsc --noEmit`; `npm run lint -- --max-warnings=0`; `npm run build`. Local production build + headless Edge CDP (1440×900 and 390×844 via `Emulation.setDeviceMetricsOverride`, mock 20-item feed with 8 keywords): 31/31 assertions (title, caption, order, green/amber badges, bar colors/radius/proportions, min width, 18/13/11 type scale, flat surface card, no overlap, no horizontal overflow, no page errors, fallback line, legacy feed renders neither card nor briefing). Screenshots in gitignored `output/keyword-check/` (`desktop-keyword-heat.png`, `mobile-keyword-heat.png`, `mobile-fallback.png`, `results.json`). Local real refresh: 200 in 43.0s, 20 items, 10 keywords, all post ids valid (`strong 0 / watch 16 / context 4`).
 - Released 2026-12-23: `https://preddit-p8bn7p6l8-tilllind-s-projects.vercel.app`, aliased to https://preddit-indol.vercel.app; source commit `25b2c75` on `origin/main`. Post-deploy checks: home 200 with SSR skeleton and no misleading empty text; `sw.js?v=8` serves `preddit-shell-v8`; deployed CSS carries `.keyword-heat-title`, `.keyword-heat-fallback`, `.keyword-bar-fill` and no `.briefing`; deployed JS chunk carries `今日关键`, `keyword-heat-fallback`, `cachedKeywords`, `正在翻译与提炼关键词`; unauthenticated `POST /api/collect`, `GET /api/hn-link/hn_1`, `POST /api/refresh` return 401; authenticated `POST /api/refresh` returned 200 in 51s with `translationStatus: "translated"`, `translationCacheVersion` `2026-12-20-signal-v2:deepseek-v4.1-flash-1214`, `keywordCacheVersion` `2026-12-23-keywords-v1:deepseek-v4.1-flash-1214`, 20 items from mixed sources, 10 keywords with all post ids valid (`strong 0 / watch 17 / context 3`, so all badges amber 观察).
 - Not done: click-to-filter (v1 read-only, recorded in `DESIGN.md` 未确认项); iPhone real-device look of the card pending user confirmation.
+
+## Refresh-time caption dedupe — 2026-12-23
+
+- User feedback (production screenshot): refresh time appeared twice — header `上次 12/23 14:49` and keyword card caption `更新 12/23 14:49`. Decision: keep the header time (inline beside the refresh button, approved design), remove the caption time. `KeywordHeat` no longer takes `refreshedAt`; formatter and caption span removed; `feed-app.tsx` stops passing it; component test locks the caption to two spans; `DESIGN.md` caption contract and changelog updated.
+- Verification: `npm test` 32 files / 177 tests passed; `npm run lint -- --max-warnings=0`; `npm run build`. Post-deploy checks: home 200 with SSR skeleton and no misleading empty text; `sw.js?v=8` serves `preddit-shell-v8`; unauthenticated `POST /api/collect` and `GET /api/hn-link/hn_1` return 401. Authenticated refresh was not rerun (no refresh-path change; verified earlier the same day).
+- Released 2026-12-23: `https://preddit-hr77j3eto-tilllind-s-projects.vercel.app`, aliased to https://preddit-indol.vercel.app; source commit `66e2f8a` on `origin/main`.
 
 ## Known limitations and risks
 
