@@ -48,11 +48,7 @@ const keywords: FeedKeyword[] = [
 describe("KeywordHeat", () => {
   it("writes the conclusion title and renders sorted rows with counts", () => {
     const { container } = render(
-      <KeywordHeat
-        keywords={keywords}
-        items={items}
-        refreshedAt="2026-07-21T02:00:00.000Z"
-      />,
+      <KeywordHeat keywords={keywords} items={items} />,
     );
 
     expect(
@@ -60,6 +56,7 @@ describe("KeywordHeat", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("按覆盖篇数")).toBeInTheDocument();
     expect(screen.getByText("本轮 3 篇")).toBeInTheDocument();
+    expect(container.querySelectorAll(".keyword-heat-caption span")).toHaveLength(2);
 
     const rows = container.querySelectorAll(".keyword-row");
     expect(rows).toHaveLength(3);

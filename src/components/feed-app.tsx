@@ -505,7 +505,6 @@ export function FeedApp({
             <KeywordHeat
               keywords={feed.keywords}
               items={feed.items}
-              refreshedAt={feed.refreshedAt}
             />
           ) : null}
 
