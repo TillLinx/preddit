@@ -185,9 +185,6 @@ export function ModelSelector({
                     onClick={() => select(option)}
                   >
                     <span className="model-menu-id">{option}</span>
-                    {selected ? (
-                      <span className="model-menu-current">当前</span>
-                    ) : null}
                   </button>
                 </li>
               );

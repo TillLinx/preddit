@@ -406,7 +406,6 @@ a {
   width: 100%;
   min-height: 44px;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
   border-radius: 6px;
   background: transparent;
@@ -432,13 +431,6 @@ a {
 .model-menu-id {
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-.model-menu-current {
-  flex: 0 0 auto;
-  color: var(--green);
-  font-size: 11px;
-  white-space: nowrap;
 }
 
 .model-menu-hint {

@@ -305,6 +305,7 @@ describe("FeedApp model selector", () => {
         name: /deepseek-v4\.1-flash-1214/,
       }),
     ).toHaveAttribute("aria-checked", "true");
+    expect(within(menu).queryByText("当前")).toBeNull();
 
     fireEvent.click(
       within(menu).getByRole("menuitemradio", { name: /qwen4-max/ }),
