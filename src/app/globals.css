@@ -636,12 +636,14 @@ a {
   font-size: 15px;
   font-weight: 600;
   line-height: 1.4;
+  text-wrap: balance;
 }
 
 .error-panel p {
   margin-top: 4px;
   color: var(--mut);
-  line-height: 1.6;
+  line-height: 1.65;
+  text-wrap: pretty;
 }
 
 .error-panel small {
@@ -709,6 +711,7 @@ a {
   font-weight: 700;
   line-height: 1.4;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 .keyword-heat-caption {
@@ -976,7 +979,7 @@ a {
 .post-meta time {
   flex: 0 0 auto;
   color: var(--mut);
-  line-height: 21px;
+  line-height: 1.91; /* 11px × 1.91 ≈ 21px，对齐来源/新发现 chip 高度 */
   white-space: nowrap;
 }
 
@@ -987,6 +990,7 @@ a {
   font-weight: 600;
   line-height: 1.5;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 .post-row h2 a {
@@ -1017,6 +1021,7 @@ a {
 }
 
 .post-row p.is-raw {
+  max-width: 65ch;
   text-align: left;
   text-justify: auto;
 }
@@ -1160,6 +1165,7 @@ a {
   font-size: 18px;
   font-weight: 700;
   line-height: 1.4;
+  text-wrap: balance;
 }
 
 .sheet-header p {
@@ -1220,6 +1226,8 @@ a {
   color: var(--ink);
   font-size: 15px;
   font-weight: 600;
+  line-height: 1.5;
+  text-wrap: balance;
 }
 
 .favorites-empty span {
@@ -1325,6 +1333,7 @@ a {
   font-weight: 700;
   line-height: 1.3;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 .detail-article h1:focus {
@@ -1338,6 +1347,7 @@ a {
   line-height: 1.7;
   text-align: justify;
   text-justify: inter-ideograph;
+  text-wrap: pretty;
 }
 
 .detail-signal {
@@ -1364,6 +1374,7 @@ a {
   line-height: 1.7;
   text-align: justify;
   text-justify: inter-ideograph;
+  text-wrap: pretty;
 }
 
 .detail-signal[data-signal-level="watch"] {
@@ -1397,11 +1408,13 @@ a {
 
 .detail-evidence p {
   margin-top: 4px;
+  max-width: 49em;
   color: var(--mut);
   font-size: 12px;
   line-height: 1.65;
   text-align: justify;
   text-justify: inter-ideograph;
+  text-wrap: pretty;
 }
 
 .detail-body {
@@ -1413,9 +1426,11 @@ a {
   overflow-wrap: anywhere;
   text-align: justify;
   text-justify: inter-ideograph;
+  text-wrap: pretty;
 }
 
 .detail-body.is-raw {
+  max-width: 65ch;
   text-align: left;
   text-justify: auto;
 }
@@ -1449,11 +1464,13 @@ a {
 
 .detail-original p {
   margin-top: 8px;
+  max-width: 65ch;
   color: var(--mut);
   font-size: 13px;
   line-height: 1.7;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 
 .detail-discussion {
@@ -1480,6 +1497,7 @@ a {
   line-height: 1.75;
   text-align: justify;
   text-justify: inter-ideograph;
+  text-wrap: pretty;
 }
 
 .detail-discussion span {
@@ -1538,6 +1556,7 @@ a {
   font-size: 18px;
   font-weight: 700;
   line-height: 1.4;
+  text-wrap: balance;
 }
 
 .detail-missing p {
