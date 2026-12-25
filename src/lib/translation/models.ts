@@ -4,9 +4,9 @@ export const MODEL_OPTIONS = [
   "deepseek-v4.1-flash-1214",
   "deepseek-v4.1-flash-1017",
   "qwen4-max",
-  "qwen4-35b-a3b",
   "glm-5.4",
   "kimi-k3.1-pro",
+  "qwen4-35b-a3b",
 ] as const;
 
 export type ModelId = (typeof MODEL_OPTIONS)[number];

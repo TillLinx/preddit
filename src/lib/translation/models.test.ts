@@ -12,6 +12,10 @@ describe("model selection", () => {
     expect(MODEL_OPTIONS).not.toContain("decision-model");
   });
 
+  it("keeps the small thinking-only model last as a last-resort option", () => {
+    expect(MODEL_OPTIONS[MODEL_OPTIONS.length - 1]).toBe("qwen4-35b-a3b");
+  });
+
   it("accepts whitelisted models and falls back to the configured default", () => {
     expect(isSupportedModel("kimi-k3.1-pro")).toBe(true);
     expect(isSupportedModel("decision-model")).toBe(false);
