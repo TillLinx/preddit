@@ -324,6 +324,32 @@ describe("FeedApp model selector", () => {
     expect(sent.model).toBe("qwen4-max");
   });
 
+  it("moves the menu highlight with pointer hover and returns it on leave", () => {
+    const { container } = render(<FeedApp />);
+    fireEvent.click(screen.getByRole("button", { name: /切换模型/ }));
+    const menu = screen.getByRole("menu");
+    const items = within(menu).getAllByRole("menuitemradio");
+    const highlight = container.querySelector(
+      ".model-menu-highlight",
+    ) as HTMLElement;
+
+    expect(items[1].style.animationDelay).toBe("65ms");
+    expect(items[2].style.animationDelay).toBe("90ms");
+    expect(highlight.style.transform).toBe("translateY(0px)");
+    expect(items[0]).toHaveAttribute("data-active", "true");
+
+    fireEvent.pointerEnter(items[2]);
+    expect(highlight.style.transform).toBe("translateY(88px)");
+    expect(items[2]).toHaveAttribute("data-active", "true");
+    expect(items[0]).not.toHaveAttribute("data-active");
+
+    fireEvent.pointerLeave(
+      container.querySelector(".model-menu-list-wrap") as HTMLElement,
+    );
+    expect(highlight.style.transform).toBe("translateY(0px)");
+    expect(items[0]).toHaveAttribute("data-active", "true");
+  });
+
   it("supports keyboard navigation and Escape in the model menu", () => {
     render(<FeedApp />);
     const trigger = screen.getByRole("button", { name: /切换模型/ });

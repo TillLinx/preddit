@@ -36,6 +36,7 @@ export function ModelSelector({
   paused,
 }: ModelSelectorProps) {
   const [activeIndex, setActiveIndex] = useState(0);
+  const [highlightIndex, setHighlightIndex] = useState(0);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -46,7 +47,9 @@ export function ModelSelector({
   }, [onOpenChange]);
 
   const openMenu = useCallback(() => {
-    setActiveIndex(modelIndex(currentModel));
+    const index = modelIndex(currentModel);
+    setActiveIndex(index);
+    setHighlightIndex(index);
     onOpenChange(true);
   }, [currentModel, onOpenChange]);
 
@@ -106,6 +109,7 @@ export function ModelSelector({
     else if (event.key === "Home") next = 0;
     else next = last;
     setActiveIndex(next);
+    setHighlightIndex(next);
     itemRefs.current[next]?.focus();
   };
 
@@ -167,29 +171,42 @@ export function ModelSelector({
           <p className="model-menu-title" id="model-menu-title">
             模型
           </p>
-          <ul className="model-menu-list">
-            {MODEL_OPTIONS.map((option, index) => {
-              const selected = option === currentModel;
-              return (
-                <li key={option} role="none">
-                  <button
-                    ref={(node) => {
-                      itemRefs.current[index] = node;
-                    }}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={selected}
-                    tabIndex={index === activeIndex ? 0 : -1}
-                    className="model-menu-item"
-                    data-selected={selected ? "true" : undefined}
-                    onClick={() => select(option)}
-                  >
-                    <span className="model-menu-id">{option}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          <div
+            className="model-menu-list-wrap"
+            onPointerLeave={() => setHighlightIndex(activeIndex)}
+          >
+            <span
+              className="model-menu-highlight"
+              aria-hidden="true"
+              style={{ transform: `translateY(${highlightIndex * 44}px)` }}
+            />
+            <ul className="model-menu-list">
+              {MODEL_OPTIONS.map((option, index) => {
+                const selected = option === currentModel;
+                return (
+                  <li key={option} role="none">
+                    <button
+                      ref={(node) => {
+                        itemRefs.current[index] = node;
+                      }}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={selected}
+                      tabIndex={index === activeIndex ? 0 : -1}
+                      className="model-menu-item"
+                      data-active={highlightIndex === index ? "true" : undefined}
+                      style={{ animationDelay: `${40 + index * 25}ms` }}
+                      onPointerEnter={() => setHighlightIndex(index)}
+                      onFocus={() => setHighlightIndex(index)}
+                      onClick={() => select(option)}
+                    >
+                      <span className="model-menu-id">{option}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
           <p className="model-menu-hint">切换后下次刷新生效</p>
         </div>
       ) : null}
