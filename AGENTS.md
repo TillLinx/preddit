@@ -20,7 +20,7 @@ Read `WORKLOG.md` before making changes. It is the durable record of the product
 
 ## Visual contract
 
-Design authority is Personal-System `knowledge/ai/design-system.md` (all projects defer to it). Read it first; treat this project's `DESIGN.md` as the output record only (it can be stale; baseline wins on conflict). Update the contract first when a design decision changes.
+Design authority is Personal-System `knowledge/ai/design-system.md` (all projects defer to it). Read it first and check the baseline's component clauses before changing a control (menus/popovers/dropdowns/transitions: 十三 module 2; control motion references: 十六), then record the chosen pattern in `DESIGN.md` (output record only; baseline wins on conflict). Update the contract first when a design decision changes.
 
 ## Deployment (Vercel)
 
