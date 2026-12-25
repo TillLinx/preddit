@@ -30,6 +30,7 @@ import { ProductHuntProvider } from "@/lib/product-hunt/provider";
 import { TechCrunchProvider } from "@/lib/techcrunch/provider";
 import type { RedditPostSource } from "@/lib/reddit/types";
 import { DashScopeError, DashScopeTranslator } from "@/lib/translation/dashscope";
+import { resolveModel } from "@/lib/translation/models";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -113,10 +114,14 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json().catch(() => null);
+  const model = resolveModel(
+    (body as { model?: unknown } | null)?.model,
+    process.env.DASHSCOPE_MODEL,
+  );
   const translator = process.env.DASHSCOPE_API_KEY
     ? new DashScopeTranslator({
         apiKey: process.env.DASHSCOPE_API_KEY,
-        model: process.env.DASHSCOPE_MODEL,
+        model,
       })
     : null;
 
@@ -141,7 +146,7 @@ export async function POST(request: Request) {
     try {
       const collected = await collectPosts(providers(), seenIds);
       const posts = await enrichSelectedPosts(collected.posts);
-      const keywordVersion = keywordCacheVersion(process.env.DASHSCOPE_MODEL);
+      const keywordVersion = keywordCacheVersion(model);
       const signature = feedFingerprint(posts);
       const effectiveKeywords =
         cachedKeywords?.cacheVersion === keywordVersion &&
@@ -154,7 +159,7 @@ export async function POST(request: Request) {
         translator,
         cachedTranslations,
         effectiveKeywords,
-        process.env.DASHSCOPE_MODEL,
+        model,
       );
       return NextResponse.json(result);
     } catch (error) {
@@ -190,7 +195,7 @@ export async function POST(request: Request) {
           translator,
           collectedRequest.cachedTranslations,
           collectedRequest.cachedKeywords,
-          process.env.DASHSCOPE_MODEL,
+          model,
         ),
       );
     }
@@ -214,7 +219,7 @@ export async function POST(request: Request) {
         provider,
         translator,
         previousFeed,
-        process.env.DASHSCOPE_MODEL,
+        model,
       ),
     );
   } catch (error) {

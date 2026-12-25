@@ -26,12 +26,18 @@ const parseReasoningEffort = (
   return value;
 };
 
+// glm-5.4 is always-thinking: enable_thinking=false is rejected, so its fast
+// path uses the lowest reasoning effort instead.
+const ALWAYS_THINKING_MODELS = new Set(["glm-5.4"]);
+
 // Translation and keyword extraction are structured rewrites; thinking tokens
 // dominated refresh latency, so both default to thinking disabled. Setting
 // DASHSCOPE_REASONING_EFFORT to an effort value restores reasoning for them.
-const fastThinking = (): ThinkingConfig => {
+const fastThinking = (model: string): ThinkingConfig => {
   const effort = parseReasoningEffort(process.env.DASHSCOPE_REASONING_EFFORT);
-  return effort ? { reasoningEffort: effort } : { enableThinking: false };
+  if (effort) return { reasoningEffort: effort };
+  if (ALWAYS_THINKING_MODELS.has(model)) return { reasoningEffort: "low" };
+  return { enableThinking: false };
 };
 
 const discussionThinking = (): ThinkingConfig => {
@@ -516,7 +522,7 @@ export class DashScopeTranslator implements Translator {
       const content = await this.request(
         buildKeywordMessages(posts, translations),
         KEYWORD_OUTPUT_TOKENS,
-        fastThinking(),
+        fastThinking(this.model),
         KEYWORD_REQUEST_TIMEOUT_MS,
       );
       return parseKeywordDigest(
@@ -537,7 +543,7 @@ export class DashScopeTranslator implements Translator {
       const content = await this.request(
         buildTranslationMessages(posts),
         TRANSLATION_OUTPUT_TOKENS,
-        fastThinking(),
+        fastThinking(this.model),
       );
 
       try {

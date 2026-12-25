@@ -6,6 +6,7 @@ import type {
   Translator,
 } from "../translation/types";
 import {
+  DEFAULT_DASHSCOPE_MODEL,
   feedFingerprint,
   keywordCacheVersion,
   reusableTranslationsForPosts,
@@ -39,6 +40,7 @@ export interface FeedResponse {
   items: FeedItem[];
   feedSignature?: string;
   translationCacheVersion?: string;
+  model?: string;
   stats?: FeedRefreshStats;
 }
 
@@ -91,6 +93,7 @@ const enrichPosts = async (
   cachedKeywords: CachedKeywords | null,
   cacheVersion: string,
   keywordVersion: string,
+  model: string,
 ): Promise<FeedResponse> => {
   const posts = dedupePosts(feed.posts);
   const signature = feedFingerprint(posts);
@@ -143,6 +146,7 @@ const enrichPosts = async (
     })),
     feedSignature: signature,
     translationCacheVersion: cacheVersion,
+    model,
     stats,
   };
 };
@@ -165,6 +169,7 @@ export const refreshCollectedFeed = async (
     cachedKeywords,
     cacheVersion,
     keywordVersion,
+    model || DEFAULT_DASHSCOPE_MODEL,
   );
 };
 
@@ -200,5 +205,6 @@ export const refreshFeed = async (
     cachedKeywords,
     cacheVersion,
     keywordVersion,
+    model || DEFAULT_DASHSCOPE_MODEL,
   );
 };

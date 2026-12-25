@@ -1,11 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { feedFingerprint, translationCacheVersion } from "@/lib/feed/cache-protocol";
+import {
+  feedFingerprint,
+  keywordCacheVersion,
+  translationCacheVersion,
+} from "@/lib/feed/cache-protocol";
 import type { RedditPost } from "@/lib/reddit/types";
 
 const mocks = vi.hoisted(() => ({
   hackerNewsFetchPosts: vi.fn(),
   redditFetchPosts: vi.fn(),
+  techCrunchFetchPosts: vi.fn(),
+  githubFetchPosts: vi.fn(),
 }));
 
 vi.mock("@/lib/hacker-news/provider", () => ({
@@ -16,6 +22,18 @@ vi.mock("@/lib/hacker-news/provider", () => ({
   },
   HackerNewsProvider: class HackerNewsProvider {
     fetchPosts = mocks.hackerNewsFetchPosts;
+  },
+}));
+
+vi.mock("@/lib/techcrunch/provider", () => ({
+  TechCrunchProvider: class TechCrunchProvider {
+    fetchPosts = mocks.techCrunchFetchPosts;
+  },
+}));
+
+vi.mock("@/lib/github/provider", () => ({
+  GitHubProvider: class GitHubProvider {
+    fetchPosts = mocks.githubFetchPosts;
   },
 }));
 
@@ -41,15 +59,20 @@ const originalEnvironment = {
   accessCode: process.env.PREDDIT_ACCESS_CODE,
   contentSource: process.env.PREDDIT_CONTENT_SOURCE,
   dashscopeApiKey: process.env.DASHSCOPE_API_KEY,
+  model: process.env.DASHSCOPE_MODEL,
+  productHuntToken: process.env.PRODUCT_HUNT_TOKEN,
 };
 
 describe("POST /api/refresh", () => {
   beforeEach(() => {
     mocks.hackerNewsFetchPosts.mockReset();
     mocks.redditFetchPosts.mockReset();
+    mocks.techCrunchFetchPosts.mockReset();
+    mocks.githubFetchPosts.mockReset();
     process.env.PREDDIT_ACCESS_CODE = "";
     process.env.PREDDIT_CONTENT_SOURCE = "auto";
     delete process.env.DASHSCOPE_API_KEY;
+    delete process.env.PRODUCT_HUNT_TOKEN;
     mocks.hackerNewsFetchPosts.mockResolvedValue({
       fetchedAt: "2026-07-19T10:00:00.000Z",
       source: "hackernews",
@@ -58,6 +81,16 @@ describe("POST /api/refresh", () => {
     mocks.redditFetchPosts.mockResolvedValue({
       fetchedAt: "2026-07-19T10:00:00.000Z",
       source: "rss",
+      posts: [],
+    });
+    mocks.techCrunchFetchPosts.mockResolvedValue({
+      fetchedAt: "2026-07-19T10:00:00.000Z",
+      source: "techcrunch",
+      posts: [],
+    });
+    mocks.githubFetchPosts.mockResolvedValue({
+      fetchedAt: "2026-07-19T10:00:00.000Z",
+      source: "github",
       posts: [],
     });
   });
@@ -77,6 +110,16 @@ describe("POST /api/refresh", () => {
       delete process.env.DASHSCOPE_API_KEY;
     } else {
       process.env.DASHSCOPE_API_KEY = originalEnvironment.dashscopeApiKey;
+    }
+    if (originalEnvironment.model === undefined) {
+      delete process.env.DASHSCOPE_MODEL;
+    } else {
+      process.env.DASHSCOPE_MODEL = originalEnvironment.model;
+    }
+    if (originalEnvironment.productHuntToken === undefined) {
+      delete process.env.PRODUCT_HUNT_TOKEN;
+    } else {
+      process.env.PRODUCT_HUNT_TOKEN = originalEnvironment.productHuntToken;
     }
   });
 
@@ -146,5 +189,50 @@ describe("POST /api/refresh", () => {
     expect(response.status).toBe(400);
     expect(mocks.hackerNewsFetchPosts).not.toHaveBeenCalled();
     await expect(response.json()).resolves.toMatchObject({ code: "INVALID_COLLECTION" });
+  });
+
+  it("uses a whitelisted model from the request body for cache versions and response", async () => {
+    const response = await POST(
+      new Request("https://preddit.test/api/refresh", {
+        method: "POST",
+        body: JSON.stringify({
+          seenIds: [],
+          cachedTranslations: [],
+          cachedKeywords: null,
+          model: "qwen4-max",
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as Record<string, unknown>;
+    expect(body.model).toBe("qwen4-max");
+    expect(body.translationCacheVersion).toBe(translationCacheVersion("qwen4-max"));
+    expect(body.keywordCacheVersion).toBe(keywordCacheVersion("qwen4-max"));
+  });
+
+  it("falls back to the configured default when the requested model is not whitelisted", async () => {
+    process.env.DASHSCOPE_MODEL = "deepseek-v4.1-flash-1017";
+    const response = await POST(
+      new Request("https://preddit.test/api/refresh", {
+        method: "POST",
+        body: JSON.stringify({
+          seenIds: [],
+          cachedTranslations: [],
+          cachedKeywords: null,
+          model: "decision-model",
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as Record<string, unknown>;
+    expect(body.model).toBe("deepseek-v4.1-flash-1017");
+    expect(body.translationCacheVersion).toBe(
+      translationCacheVersion("deepseek-v4.1-flash-1017"),
+    );
+    expect(body.keywordCacheVersion).toBe(
+      keywordCacheVersion("deepseek-v4.1-flash-1017"),
+    );
   });
 });

@@ -80,6 +80,9 @@ export function RefreshStatus({
       ) : null}
       <h2 id="refresh-error-title">{titles[code]}</h2>
       <p>{message}</p>
+      {code === "TRANSLATION_FAILED" ? (
+        <small>可在左上角切换模型后重试</small>
+      ) : null}
       {cachedAt ? (
         <small>
           当前继续显示 {formatCachedTime(cachedAt)} 缓存的 {itemCount ?? 0} 篇内容

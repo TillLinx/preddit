@@ -255,6 +255,30 @@ describe("DashScope translation", () => {
     }
   });
 
+  it("uses low reasoning for glm-5.4 because thinking cannot be disabled", async () => {
+    vi.stubEnv("DASHSCOPE_REASONING_EFFORT", "off");
+    try {
+      const fetcher = vi.fn(async (_input, init) => pipelineResponse(["t3_abc"], init));
+      const translator = new DashScopeTranslator({
+        apiKey: "secret-key",
+        model: "glm-5.4",
+        fetcher,
+      });
+
+      await translator.translate([post]);
+
+      for (const index of [0, 1]) {
+        const body = JSON.parse(
+          String(fetcher.mock.calls[index][1]?.body),
+        ) as Record<string, unknown>;
+        expect(body.reasoning_effort).toBe("low");
+        expect("enable_thinking" in body).toBe(false);
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("keeps completed translations without keywords when the keyword digest is invalid", async () => {
     const fetcher = vi.fn(async (_input, init) => {
       const body = JSON.parse(String(init?.body)) as {

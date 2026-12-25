@@ -8,13 +8,18 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { FeedApp } from "./feed-app";
-import { keywordCacheVersion } from "@/lib/feed/cache-protocol";
+import {
+  DEFAULT_DASHSCOPE_MODEL,
+  keywordCacheVersion,
+} from "@/lib/feed/cache-protocol";
 import type { FeedItem, FeedResponse } from "@/lib/feed/refresh";
 import {
   FAVORITES_STORAGE_KEY,
   type SavedPost,
 } from "@/lib/storage/favorites-storage";
 import { FEED_STORAGE_KEY } from "@/lib/storage/feed-storage";
+import { MODEL_STORAGE_KEY } from "@/lib/storage/model-selection";
+import { MODEL_OPTIONS } from "@/lib/translation/models";
 
 const item: FeedItem = {
   id: "techcrunch_7",
@@ -225,6 +230,9 @@ describe("FeedApp wordmark signal sweep", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     expect(wordmark).toHaveAttribute("data-motion", "idle");
+    expect(
+      screen.getByText("可在左上角切换模型后重试"),
+    ).toBeInTheDocument();
   });
 });
 
@@ -262,5 +270,112 @@ describe("FeedApp keyword heat", () => {
       cacheVersion: keywordCacheVersion(),
       keywords,
     });
+  });
+});
+
+describe("FeedApp model selector", () => {
+  it("opens the model menu, persists the selection, and sends it on refresh", async () => {
+    const fetchMock = vi.fn(async (...args: Parameters<typeof fetch>) => {
+      void args;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ ...feed, model: "qwen4-max" }),
+      };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { container } = render(<FeedApp />);
+    const trigger = screen.getByRole("button", { name: /切换模型/ });
+    const selector = container.querySelector(".model-selector") as HTMLElement;
+
+    expect(trigger).toHaveAttribute(
+      "aria-label",
+      `切换模型，当前 ${DEFAULT_DASHSCOPE_MODEL}`,
+    );
+    expect(selector).toHaveAttribute("data-motion", "idle");
+
+    fireEvent.click(trigger);
+    const menu = screen.getByRole("menu");
+    expect(selector).toHaveAttribute("data-motion", "menu");
+    expect(within(menu).getAllByRole("menuitemradio")).toHaveLength(
+      MODEL_OPTIONS.length,
+    );
+    expect(
+      within(menu).getByRole("menuitemradio", {
+        name: /deepseek-v4\.1-flash-1214/,
+      }),
+    ).toHaveAttribute("aria-checked", "true");
+
+    fireEvent.click(
+      within(menu).getByRole("menuitemradio", { name: /qwen4-max/ }),
+    );
+    expect(localStorage.getItem(MODEL_STORAGE_KEY)).toBe("qwen4-max");
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(trigger).toHaveAttribute("aria-label", "切换模型，当前 qwen4-max");
+
+    fireEvent.click(screen.getByRole("button", { name: "刷新内容" }));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    const sent = JSON.parse(String(fetchMock.mock.calls[0][1]?.body)) as {
+      model?: string;
+    };
+    expect(sent.model).toBe("qwen4-max");
+  });
+
+  it("supports keyboard navigation and Escape in the model menu", () => {
+    render(<FeedApp />);
+    const trigger = screen.getByRole("button", { name: /切换模型/ });
+    fireEvent.click(trigger);
+    const menu = screen.getByRole("menu");
+    const items = within(menu).getAllByRole("menuitemradio");
+    expect(items[0]).toHaveFocus();
+
+    fireEvent.keyDown(menu, { key: "ArrowDown" });
+    expect(items[1]).toHaveFocus();
+    fireEvent.keyDown(menu, { key: "End" });
+    expect(items[items.length - 1]).toHaveFocus();
+    fireEvent.keyDown(menu, { key: "Escape" });
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(trigger).toHaveFocus();
+  });
+
+  it("reconciles a stale stored model with the server response", async () => {
+    localStorage.setItem(MODEL_STORAGE_KEY, "retired-model");
+    const fetchMock = vi.fn(async (...args: Parameters<typeof fetch>) => {
+      void args;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ ...feed, model: "deepseek-v4.1-flash-1017" }),
+      };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<FeedApp />);
+
+    fireEvent.click(screen.getByRole("button", { name: "刷新内容" }));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(localStorage.getItem(MODEL_STORAGE_KEY)).toBe(
+      "deepseek-v4.1-flash-1017",
+    );
+    const sent = JSON.parse(String(fetchMock.mock.calls[0][1]?.body)) as {
+      model?: string;
+    };
+    expect(sent.model).toBeUndefined();
+  });
+
+  it("shows the server-selected model when nothing is stored locally", () => {
+    localStorage.setItem(
+      FEED_STORAGE_KEY,
+      JSON.stringify({ ...feed, model: "kimi-k3.1-pro" }),
+    );
+    render(<FeedApp />);
+    expect(screen.getByRole("button", { name: /切换模型/ })).toHaveAttribute(
+      "aria-label",
+      "切换模型，当前 kimi-k3.1-pro",
+    );
   });
 });

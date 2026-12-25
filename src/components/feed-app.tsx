@@ -22,8 +22,12 @@ import {
 } from "@/components/feed/refresh-status";
 import { FavoritesSheet } from "@/components/favorites/favorites-sheet";
 import { useFavorites } from "@/components/favorites/use-favorites";
+import { ModelSelector } from "@/components/model-selector";
 import { PostDetail } from "@/components/post/post-detail";
-import type { CachedKeywords } from "@/lib/feed/cache-protocol";
+import {
+  DEFAULT_DASHSCOPE_MODEL,
+  type CachedKeywords,
+} from "@/lib/feed/cache-protocol";
 import type { FeedItem, FeedResponse } from "@/lib/feed/refresh";
 import {
   feedCategoryHref,
@@ -38,6 +42,7 @@ import {
   writeFeedToBrowser,
 } from "@/lib/storage/feed-storage";
 import { readFeedFromIDB, writeFeedToIDB } from "@/lib/storage/idb-storage";
+import { MODEL_STORAGE_KEY } from "@/lib/storage/model-selection";
 import { notifyStorageChange } from "@/lib/storage/storage";
 import {
   readSeenPostIdsFromBrowser,
@@ -45,6 +50,7 @@ import {
   writeSeenPostIdsToBrowser,
   writeTranslationCacheToBrowser,
 } from "@/lib/storage/translation-cache";
+import { isSupportedModel } from "@/lib/translation/models";
 
 const LEGACY_FEED_STORAGE_KEY = "preddit:feed:v1";
 type LoadState = "idle" | "loading" | "error";
@@ -94,6 +100,7 @@ export function FeedApp({
   const [showAccessCode, setShowAccessCode] = useState(false);
   const [category, setCategory] = useState<FeedCategory>(initialCategory);
   const [favoritesOpen, setFavoritesOpen] = useState(false);
+  const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [activePost, setActivePost] = useState<FeedItem | null>(null);
   const [volatileFeed, setVolatileFeed] = useState<FeedResponse | null>(null);
   const [refreshStage, setRefreshStage] = useState<RefreshStage | null>(null);
@@ -159,6 +166,7 @@ export function FeedApp({
   }, []);
   const feedSnapshot = useLocalStorage(FEED_STORAGE_KEY);
   const storedAccessCode = useLocalStorage(ACCESS_CODE_STORAGE_KEY);
+  const storedModel = useLocalStorage(MODEL_STORAGE_KEY);
   const persistedFeed = useMemo(
     () => parseFeedSnapshot(feedSnapshot),
     [feedSnapshot],
@@ -170,6 +178,16 @@ export function FeedApp({
       ? persistedFeed
       : volatileFeed;
   }, [persistedFeed, volatileFeed]);
+  const selectedModel = isSupportedModel(storedModel) ? storedModel : null;
+  const currentModel = selectedModel ?? feed?.model ?? DEFAULT_DASHSCOPE_MODEL;
+  const selectModel = useCallback((model: string) => {
+    try {
+      localStorage.setItem(MODEL_STORAGE_KEY, model);
+      notifyStorageChange(MODEL_STORAGE_KEY);
+    } catch {
+      setStorageError("无法在此设备保存模型选择");
+    }
+  }, []);
 
   useEffect(() => {
     if (feedSnapshot) return;
@@ -207,6 +225,7 @@ export function FeedApp({
     setError(null);
     setStorageError("");
     setRefreshStage("collecting");
+    setModelMenuOpen(false);
 
     try {
       const seenIds = readSeenPostIdsFromBrowser();
@@ -232,6 +251,7 @@ export function FeedApp({
           seenIds,
           cachedTranslations: allCachedEntries,
           cachedKeywords,
+          ...(selectedModel ? { model: selectedModel } : {}),
         }),
         headers,
       });
@@ -255,6 +275,18 @@ export function FeedApp({
       }
 
       setVolatileFeed(result);
+      if (
+        typeof result.model === "string" &&
+        storedModel &&
+        storedModel !== result.model
+      ) {
+        try {
+          localStorage.setItem(MODEL_STORAGE_KEY, result.model);
+          notifyStorageChange(MODEL_STORAGE_KEY);
+        } catch {
+          // The server-chosen model still applies to this response.
+        }
+      }
       const currentCache = readTranslationCacheFromBrowser(
         result.translationCacheVersion ?? "",
       );
@@ -394,12 +426,22 @@ export function FeedApp({
               preddit
             </span>
           </h1>
+          <ModelSelector
+            currentModel={currentModel}
+            onSelect={selectModel}
+            open={modelMenuOpen}
+            onOpenChange={setModelMenuOpen}
+            refreshStage={refreshStage}
+            flash={wordmarkFlash}
+            paused={wordmarkPaused}
+          />
         </div>
 
         <div className="header-actions">
           {feed ? (
             <time className="refresh-time" dateTime={feed.refreshedAt}>
-              上次 {formatRefreshTime(feed.refreshedAt)}
+              <span className="refresh-time-prefix">上次 </span>
+              {formatRefreshTime(feed.refreshedAt)}
             </time>
           ) : null}
           <button

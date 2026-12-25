@@ -93,6 +93,7 @@ export const isFeedResponse = (value: unknown): value is FeedResponse => {
         ))) &&
     (value.translationStatus === "translated" ||
       value.translationStatus === "not_configured") &&
+    (value.model === undefined || typeof value.model === "string") &&
     hasKeywords &&
     value.items.every(isFeedItem)
   );
