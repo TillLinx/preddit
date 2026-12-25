@@ -27,8 +27,10 @@ const parseReasoningEffort = (
 };
 
 // glm-5.4 is always-thinking: enable_thinking=false is rejected, so its fast
-// path uses the lowest reasoning effort instead.
+// path uses the lowest reasoning effort instead. qwen4-35b-a3b is usable only
+// with thinking enabled (user ruling 2026-12-25: without it translations degrade).
 const ALWAYS_THINKING_MODELS = new Set(["glm-5.4"]);
+const THINKING_REQUIRED_MODELS = new Set(["qwen4-35b-a3b"]);
 
 // Translation and keyword extraction are structured rewrites; thinking tokens
 // dominated refresh latency, so both default to thinking disabled. Setting
@@ -37,6 +39,7 @@ const fastThinking = (model: string): ThinkingConfig => {
   const effort = parseReasoningEffort(process.env.DASHSCOPE_REASONING_EFFORT);
   if (effort) return { reasoningEffort: effort };
   if (ALWAYS_THINKING_MODELS.has(model)) return { reasoningEffort: "low" };
+  if (THINKING_REQUIRED_MODELS.has(model)) return { enableThinking: true };
   return { enableThinking: false };
 };
 
@@ -236,7 +239,54 @@ const stripOptionalMarkdownFence = (value: string): string =>
     .replace(/^```(?:json)?\s*/i, "")
     .replace(/\s*```$/, "");
 
-const parseJsonObject = (value: string): unknown => {
+// Some models quote Chinese text with raw ASCII quotes ("速通"). Inside a
+// string value a quote only closes the string when it is followed by JSON
+// punctuation (or ends the text); escape everything else and retry the parse.
+const repairUnescapedStringQuotes = (text: string): string => {
+  let output = "";
+  let inString = false;
+  let escaped = false;
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+    if (!inString) {
+      if (char === '"') inString = true;
+      output += char;
+      continue;
+    }
+    if (escaped) {
+      output += char;
+      escaped = false;
+      continue;
+    }
+    if (char === "\\") {
+      output += char;
+      escaped = true;
+      continue;
+    }
+    if (char === '"') {
+      let next = index + 1;
+      while (next < text.length && /\s/.test(text[next])) next += 1;
+      const following = text[next];
+      if (
+        following === undefined ||
+        following === "," ||
+        following === "}" ||
+        following === "]" ||
+        following === ":"
+      ) {
+        output += char;
+        inString = false;
+      } else {
+        output += '\\"';
+      }
+      continue;
+    }
+    output += char;
+  }
+  return output;
+};
+
+export const parseJsonObject = (value: string): unknown => {
   const cleaned = stripOptionalMarkdownFence(value);
   try {
     return JSON.parse(cleaned) as unknown;
@@ -244,7 +294,12 @@ const parseJsonObject = (value: string): unknown => {
     const firstBrace = cleaned.indexOf("{");
     const lastBrace = cleaned.lastIndexOf("}");
     if (firstBrace < 0 || lastBrace <= firstBrace) throw new SyntaxError();
-    return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1)) as unknown;
+    const sliced = cleaned.slice(firstBrace, lastBrace + 1);
+    try {
+      return JSON.parse(sliced) as unknown;
+    } catch {
+      return JSON.parse(repairUnescapedStringQuotes(sliced)) as unknown;
+    }
   }
 };
 
@@ -599,8 +654,8 @@ export class DashScopeTranslator implements Translator {
           ...(thinking.reasoningEffort
             ? { reasoning_effort: thinking.reasoningEffort }
             : {}),
-          ...(thinking.enableThinking === false
-            ? { enable_thinking: false }
+          ...(thinking.enableThinking !== undefined
+            ? { enable_thinking: thinking.enableThinking }
             : {}),
           max_completion_tokens: maxCompletionTokens,
         }),

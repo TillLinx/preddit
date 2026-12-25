@@ -279,6 +279,65 @@ describe("DashScope translation", () => {
     }
   });
 
+  it("repairs raw ASCII quotes inside translated JSON strings", async () => {
+    const content = JSON.stringify({
+      posts: [
+        {
+          reddit_id: "t3_abc",
+          title_zh: "Anthropic 正在“速通”信任问题",
+          body_zh: "正文",
+          summary_zh: "摘\"要\"",
+          idea_signal_zh: "",
+          evidence_zh: "",
+          signal_level: "context",
+          category: "discussion",
+        },
+      ],
+    }).replaceAll("“", '"').replaceAll("”", '"');
+    const fetcher = vi.fn(async (_input, init) => {
+      const body = JSON.parse(String(init?.body)) as { max_completion_tokens: number };
+      return successResponse(
+        body.max_completion_tokens === 10_240 ? keywordContent() : content,
+      );
+    });
+    const translator = new DashScopeTranslator({ apiKey: "secret-key", fetcher });
+
+    await expect(translator.translate([post])).resolves.toMatchObject({
+      translations: [
+        {
+          redditId: "t3_abc",
+          titleZh: 'Anthropic 正在"速通"信任问题',
+          summaryZh: '摘"要"',
+        },
+      ],
+    });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps thinking enabled for qwen4-35b-a3b even when reasoning effort is off", async () => {
+    vi.stubEnv("DASHSCOPE_REASONING_EFFORT", "off");
+    try {
+      const fetcher = vi.fn(async (_input, init) => pipelineResponse(["t3_abc"], init));
+      const translator = new DashScopeTranslator({
+        apiKey: "secret-key",
+        model: "qwen4-35b-a3b",
+        fetcher,
+      });
+
+      await translator.translate([post]);
+
+      for (const index of [0, 1]) {
+        const body = JSON.parse(
+          String(fetcher.mock.calls[index][1]?.body),
+        ) as Record<string, unknown>;
+        expect(body.enable_thinking).toBe(true);
+        expect("reasoning_effort" in body).toBe(false);
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("keeps completed translations without keywords when the keyword digest is invalid", async () => {
     const fetcher = vi.fn(async (_input, init) => {
       const body = JSON.parse(String(init?.body)) as {
