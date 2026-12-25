@@ -14,7 +14,7 @@ npm run dev
 
 Each refresh collects a bounded, source-diverse feed of up to 20 items. Selection favors concrete launch, customer, market, funding, pain-point, and AI signals with source evidence, freshness, and engagement; generic popularity alone is excluded. The device tracks recent IDs and labels new discoveries separately from continuing signals.
 
-Translations are cached locally by source text and translation prompt/model version. Unchanged items are not retranslated. When a feed changes, the translation model (Alibaba Cloud Bailian / DashScope, `deepseek-v4.1-flash-1214` with `reasoning_effort: high`) receives raw text only for cache misses; one global keyword extraction then picks the day's keywords from bounded Chinese summaries and evidence (with the supporting post ids) rather than resending cached original bodies. The home page turns those keywords into a ranked heat list: bar length is post coverage, and green/amber signal counts mark the keywords that include strong or watch signals.
+Translations are cached locally by source text and translation prompt/model version. Unchanged items are not retranslated. When a feed changes, the translation model (Alibaba Cloud Bailian / DashScope, `deepseek-v4.1-flash-1214` with thinking disabled via `enable_thinking: false`) receives raw text only for cache misses; one global keyword extraction then picks the day's keywords from bounded Chinese summaries and evidence (with the supporting post ids) rather than resending cached original bodies. The home page turns those keywords into a ranked heat list: bar length is post coverage, and green/amber signal counts mark the keywords that include strong or watch signals.
 
 ## Device-local data
 
@@ -41,7 +41,7 @@ Configure these Vercel environment variables without committing their real value
 - `PREDDIT_ACCESS_CODE`: a long private code required by the refresh endpoint in production.
 - `DASHSCOPE_API_KEY`: the server-only Alibaba Cloud Bailian (DashScope) API key used for Chinese translation.
 - `DASHSCOPE_MODEL`: the Bailian model code in official format; defaults to `deepseek-v4.1-flash-1214`. Changing it switches the model with the same `DASHSCOPE_API_KEY`; redeploy after changing, and expect one full retranslation because the cache version includes the model name.
-- `DASHSCOPE_REASONING_EFFORT` (optional): defaults to `high`; set to `off` / `none` when the target model does not accept `reasoning_effort`.
+- `DASHSCOPE_REASONING_EFFORT` (optional): unset disables thinking for translation and keywords (`enable_thinking: false`) and uses `high` for discussion summaries. Set `low` / `high` / `max` to send that `reasoning_effort` for all calls; `off` / `none` disables thinking for translation and keywords and omits the field for discussion summaries.
 - `GITHUB_TOKEN` (optional): improves GitHub Search API rate limits; it remains server-only.
 - `PRODUCT_HUNT_TOKEN` (optional): enables Product Hunt launch data through its official GraphQL API; it remains server-only.
 

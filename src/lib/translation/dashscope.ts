@@ -12,12 +12,32 @@ import type {
 
 const DASHSCOPE_ENDPOINT =
   "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions";
-const reasoningEffort = (): string | null => {
-  const raw = process.env.DASHSCOPE_REASONING_EFFORT;
-  if (raw === undefined) return "high";
+type ThinkingConfig = {
+  reasoningEffort?: string;
+  enableThinking?: boolean;
+};
+
+const parseReasoningEffort = (
+  raw: string | undefined,
+): string | null | undefined => {
+  if (raw === undefined) return undefined;
   const value = raw.trim();
   if (!value || /^(off|none|false)$/i.test(value)) return null;
   return value;
+};
+
+// Translation and keyword extraction are structured rewrites; thinking tokens
+// dominated refresh latency, so both default to thinking disabled. Setting
+// DASHSCOPE_REASONING_EFFORT to an effort value restores reasoning for them.
+const fastThinking = (): ThinkingConfig => {
+  const effort = parseReasoningEffort(process.env.DASHSCOPE_REASONING_EFFORT);
+  return effort ? { reasoningEffort: effort } : { enableThinking: false };
+};
+
+const discussionThinking = (): ThinkingConfig => {
+  const effort = parseReasoningEffort(process.env.DASHSCOPE_REASONING_EFFORT);
+  if (effort === undefined) return { reasoningEffort: "high" };
+  return effort ? { reasoningEffort: effort } : {};
 };
 const MAX_POSTS_PER_BATCH = 25;
 const POSTS_PER_CHUNK = 3;
@@ -473,6 +493,7 @@ export class DashScopeTranslator implements Translator {
     const content = await this.request(
       buildDiscussionMessages(boundedComments),
       DISCUSSION_OUTPUT_TOKENS,
+      discussionThinking(),
       DISCUSSION_REQUEST_TIMEOUT_MS,
     );
 
@@ -495,6 +516,7 @@ export class DashScopeTranslator implements Translator {
       const content = await this.request(
         buildKeywordMessages(posts, translations),
         KEYWORD_OUTPUT_TOKENS,
+        fastThinking(),
         KEYWORD_REQUEST_TIMEOUT_MS,
       );
       return parseKeywordDigest(
@@ -515,6 +537,7 @@ export class DashScopeTranslator implements Translator {
       const content = await this.request(
         buildTranslationMessages(posts),
         TRANSLATION_OUTPUT_TOKENS,
+        fastThinking(),
       );
 
       try {
@@ -553,9 +576,9 @@ export class DashScopeTranslator implements Translator {
   private async request(
     messages: ChatMessage[],
     maxCompletionTokens: number,
+    thinking: ThinkingConfig,
     timeoutMs = this.requestTimeoutMs,
   ): Promise<string> {
-    const effort = reasoningEffort();
     const { response, payload } = await this.fetchAndParseWithTimeout(
       {
         method: "POST",
@@ -567,7 +590,12 @@ export class DashScopeTranslator implements Translator {
           model: this.model,
           messages,
           stream: false,
-          ...(effort ? { reasoning_effort: effort } : {}),
+          ...(thinking.reasoningEffort
+            ? { reasoning_effort: thinking.reasoningEffort }
+            : {}),
+          ...(thinking.enableThinking === false
+            ? { enable_thinking: false }
+            : {}),
           max_completion_tokens: maxCompletionTokens,
         }),
       },

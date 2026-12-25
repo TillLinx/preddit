@@ -179,7 +179,7 @@ describe("DashScope translation", () => {
       model: "deepseek-test-model",
       messages: buildTranslationMessages([post]),
       stream: false,
-      reasoning_effort: "high",
+      enable_thinking: false,
       max_completion_tokens: 12_288,
     });
 
@@ -202,12 +202,12 @@ describe("DashScope translation", () => {
         ],
       ),
       stream: false,
-      reasoning_effort: "high",
+      enable_thinking: false,
       max_completion_tokens: 10_240,
     });
   });
 
-  it("accepts any official model name and omits reasoning_effort when disabled", async () => {
+  it("disables thinking for translation and keywords when reasoning effort is off", async () => {
     vi.stubEnv("DASHSCOPE_REASONING_EFFORT", "off");
     try {
       const fetcher = vi.fn(async (_input, init) => pipelineResponse(["t3_abc"], init));
@@ -223,13 +223,14 @@ describe("DashScope translation", () => {
 
       const body = JSON.parse(String(fetcher.mock.calls[0][1]?.body)) as Record<string, unknown>;
       expect(body.model).toBe("qwen4-max");
+      expect(body.enable_thinking).toBe(false);
       expect("reasoning_effort" in body).toBe(false);
     } finally {
       vi.unstubAllEnvs();
     }
   });
 
-  it("passes a custom reasoning_effort value through", async () => {
+  it("passes a custom reasoning_effort value through to translation and keywords", async () => {
     vi.stubEnv("DASHSCOPE_REASONING_EFFORT", "max");
     try {
       const fetcher = vi.fn(async (_input, init) => pipelineResponse(["t3_abc"], init));
@@ -241,9 +242,14 @@ describe("DashScope translation", () => {
 
       await translator.translate([post]);
 
-      const body = JSON.parse(String(fetcher.mock.calls[0][1]?.body)) as Record<string, unknown>;
-      expect(body.model).toBe("deepseek-v4.1-flash-1017");
-      expect(body.reasoning_effort).toBe("max");
+      for (const index of [0, 1]) {
+        const body = JSON.parse(
+          String(fetcher.mock.calls[index][1]?.body),
+        ) as Record<string, unknown>;
+        expect(body.model).toBe("deepseek-v4.1-flash-1017");
+        expect(body.reasoning_effort).toBe("max");
+        expect("enable_thinking" in body).toBe(false);
+      }
     } finally {
       vi.unstubAllEnvs();
     }
@@ -347,6 +353,8 @@ describe("DashScope translation", () => {
     });
     const requestBody = JSON.parse(String(fetcher.mock.calls[0][1]?.body));
     expect(requestBody.messages).toEqual(buildDiscussionMessages(comments));
+    expect(requestBody.reasoning_effort).toBe("high");
+    expect("enable_thinking" in requestBody).toBe(false);
   });
 
   it("normalizes HTTP failures without exposing response bodies", async () => {

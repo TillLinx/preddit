@@ -1,6 +1,6 @@
 # Preddit Worklog
 
-Last updated: 2026-12-23 (Asia/Shanghai)
+Last updated: 2026-12-25 (Asia/Shanghai)
 
 ## Product goal
 
@@ -21,7 +21,7 @@ The core workflow is manual refresh rather than scheduled reports:
 - Latest production deployment (2026-12-23): `https://preddit-hr77j3eto-tilllind-s-projects.vercel.app`, Ready and aliased to the stable URL. Deployment steps live in `AGENTS.md` → Deployment.
 - Active production collection sources are Hacker News, TechCrunch RSS, GitHub repository search, and Product Hunt's official GraphQL API.
 - The production home and `sw.js?v=8` returned HTTP 200 after deployment; unauthenticated collection correctly returned HTTP 401.
-- Latest measured end-to-end refresh: about 43 seconds locally on 2026-12-20 (20 items, Alibaba Cloud Bailian `deepseek-v4.1-flash-1214`, `reasoning_effort: high`). Model latency varies.
+- Latest measured end-to-end refresh: 12.7 seconds on production Vercel on 2026-12-25 (20 items, `deepseek-v4.1-flash-1214`, thinking disabled for translation and keywords); 18.0 seconds locally on the same day. Earlier high-effort baseline: about 43 seconds locally on 2026-12-20. Model latency varies.
 - Vercel refresh route: Node.js runtime, dynamic, `maxDuration = 240`.
 - Production refresh is protected by `PREDDIT_ACCESS_CODE`. Never commit or print its value.
 - Alibaba Cloud Bailian (DashScope) API key is server-only. Never expose it to the browser or commit its value.
@@ -43,7 +43,7 @@ The core workflow is manual refresh rather than scheduled reports:
 
 ### Translation and keyword digest
 
-- Translation and keyword extraction run through Alibaba Cloud Bailian's OpenAI-compatible DashScope endpoint (`https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions`) with `DASHSCOPE_API_KEY` and `DASHSCOPE_MODEL` (default `deepseek-v4.1-flash-1214`). Every request sends `reasoning_effort` (default `high`; override with `DASHSCOPE_REASONING_EFFORT`, set `off`/`none` to omit for models without support); thinking tokens count against `max_completion_tokens`. Swapping the model only requires editing `DASHSCOPE_MODEL` and redeploying with the same key; the cache version includes the model name so the next refresh retranslates once. Translation cache version is `${TRANSLATION_PROMPT_VERSION}:${DASHSCOPE_MODEL}` (current: `2026-12-20-signal-v2:deepseek-v4.1-flash-1214`).
+- Translation and keyword extraction run through Alibaba Cloud Bailian's OpenAI-compatible DashScope endpoint (`https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions`) with `DASHSCOPE_API_KEY` and `DASHSCOPE_MODEL` (default `deepseek-v4.1-flash-1214`). Since 2026-12-25 translation and keyword requests send `enable_thinking: false`; discussion summaries keep `reasoning_effort: high`. Setting `DASHSCOPE_REASONING_EFFORT` to `low`/`high`/`max` sends that `reasoning_effort` for all calls; `off`/`none` disables thinking for translation/keywords and omits the field for discussion summaries. Thinking tokens count against `max_completion_tokens`. Swapping the model only requires editing `DASHSCOPE_MODEL` and redeploying with the same key; the cache version includes the model name so the next refresh retranslates once. Translation cache version is `${TRANSLATION_PROMPT_VERSION}:${DASHSCOPE_MODEL}` (current: `2026-12-20-signal-v2:deepseek-v4.1-flash-1214`).
 - Posts are translated in chunks of 3 with up to 5 requests running concurrently.
 - The translation prompt treats source content as untrusted data, preserves names/numbers/URLs, prohibits invented facts, and requests Chinese title, body, summary, idea signal, evidence, signal strength (`strong`/`watch`/`context`), and category.
 - JSON responses are schema-validated, IDs must correspond exactly, Markdown fences and small surrounding commentary are tolerated, and invalid chunks are retried/split into smaller chunks.
@@ -277,13 +277,25 @@ The core workflow is manual refresh rather than scheduled reports:
 - Verification: `npm test` 32 files / 177 tests passed; `npm run lint -- --max-warnings=0`; `npm run build`. Post-deploy checks: home 200 with SSR skeleton and no misleading empty text; `sw.js?v=8` serves `preddit-shell-v8`; unauthenticated `POST /api/collect` and `GET /api/hn-link/hn_1` return 401. Authenticated refresh was not rerun (no refresh-path change; verified earlier the same day).
 - Released 2026-12-23: `https://preddit-hr77j3eto-tilllind-s-projects.vercel.app`, aliased to https://preddit-indol.vercel.app; source commit `66e2f8a` on `origin/main`.
 
+## Refresh latency: thinking disabled — 2026-12-25
+
+- Baseline measured on a pinned 20-item set (local): collect+enrich 6–9s, 7 translation chunks (3 posts/chunk, 5 concurrent) 17.9–22.1s, keyword extraction 19.0–36.9s (single request, `reasoning_effort: high`); ~43–53s total.
+- Benchmark (same pinned 20 posts, two rounds per arm, live DashScope `deepseek-v4.1-flash-1214`; all arms passed schema and exact-ID checks with 7/7 chunks, 20/20 items, 0 retries):
+  - Translation: high c5 17.9/22.1s; high c7 24.3/14.8s; low c7 13.0/17.0s; thinking off c7 4.9/4.8s.
+  - Keywords (fixed translations): high 36.9/19.0s; low 13.6/8.5s; thinking off 1.46/1.40s. Every arm returned 10 valid keywords; thinking-off coverage 13/20 and 10/20 (high: 15/20 and 11/20).
+  - Quality gates: thinking-off translations were faithful in a 5-post spot check; summaries and evidence were slightly shorter (empty evidence 3 vs 1, empty idea_signal 4 vs 2). Signal/category label noise matched the high-effort noise floor (high self-consistency 12/20, thinking off 11/20, high vs thinking off 13/20). Concurrency 5→7 showed no consistent gain (19.6s vs 20.0s average) and was not changed.
+- User chose option B: translation and keyword extraction both run with thinking disabled; discussion summaries keep `reasoning_effort: high`.
+- Implementation: `src/lib/translation/dashscope.ts` `request()` takes a thinking config. `fastThinking()` defaults to `{ enable_thinking: false }` for translation and keywords; `discussionThinking()` keeps `reasoning_effort: "high"`. `DASHSCOPE_REASONING_EFFORT` set to `low`/`high`/`max` restores that `reasoning_effort` for all calls; `off`/`none` disables thinking for translation/keywords and omits the field for discussion. Prompt, model, cache versions, chunk size (3), concurrency (5), and the discussion path are unchanged. Docs updated: `README.md`, `.env.example`, `AGENTS.md`, `DESIGN.md`.
+- Verification: `npm test` 32 files / 177 tests passed; `npx tsc --noEmit`; `npm run lint -- --max-warnings=0`; `npm run build`. Local `next start` authenticated `POST /api/refresh` returned 200 in 18.0s with `translationStatus: "translated"`, 20/20 translated items, 9 valid keywords, cache versions `2026-12-20-signal-v2:deepseek-v4.1-flash-1214` and `2026-12-23-keywords-v1:deepseek-v4.1-flash-1214` (local sources: hackernews 13, github 7).
+- Released 2026-12-25: `https://preddit-5tlo9rbvn-tilllind-s-projects.vercel.app`, aliased to https://preddit-indol.vercel.app. Post-deploy checks: home 200 with SSR skeleton and no misleading empty text; `sw.js?v=8` serves `preddit-shell-v8`; unauthenticated `POST /api/collect` and `GET /api/hn-link/hn_1` return 401; authenticated `POST /api/refresh` returned 200 in 12.7s with `translationStatus: "translated"`, 20/20 translated items, 10 keywords from hackernews/github/producthunt/techcrunch, cache versions unchanged (`2026-12-20-signal-v2:deepseek-v4.1-flash-1214`, `2026-12-23-keywords-v1:deepseek-v4.1-flash-1214`).
+
 ## Known limitations and risks
 
 - Reddit RSS is deliberately inactive because Vercel cannot reliably fetch it. Reddit community coverage will not return until an approved API provider is implemented.
 - HN, TechCrunch, and GitHub have different editorial and technical biases. The deterministic score is deliberately conservative but needs periodic calibration against the user's actual saves, clicks, and false positives; it is not a semantic fact-checker.
 - Product Hunt is active through its server-side token. GitHub runs three topic searches per refresh without a token and can hit unauthenticated Search API limits (HTTP 403, observed locally); `GITHUB_TOKEN` is now configured in Vercel Production (2026-12-20, from `gh auth token`). Refresh the Vercel value if the gh CLI token is rotated.
 - External page enrichment is best-effort: target sites may return 403 or non-HTML to Vercel egress, and the refresh proceeds with the original title-only body.
-- Translation-model latency and structured-output reliability vary (DeepSeek V4.1 Flash with high reasoning effort took about 43 seconds for a 20-item refresh locally on 2026-12-20). The fallback briefing prevents completed translations from being discarded, but per-post translation failures can still make a refresh fail after bounded retries.
+- Translation-model latency and structured-output reliability vary (a 20-item refresh took about 18 seconds locally on 2026-12-25 with thinking disabled; the high-reasoning baseline took about 43 seconds on 2026-12-20). The fallback briefing prevents completed translations from being discarded, but per-post translation failures can still make a refresh fail after bounded retries.
 - Translation reuse is exact-source-text based. Semantically similar posts with different IDs/URLs are still translated independently; title/body/permalink changes invalidate a cached translation, while ranking and engagement changes do not.
 - Refresh remains a synchronous HTTP request. It is acceptable under the current 240-second function budget, but a future durable job/polling architecture may be preferable if sources or item counts grow materially.
 - No server database means saved items do not sync across devices and can be lost with browser storage. This is currently intentional. IndexedDB provides a secondary store for feed data only; translation cache and favorites remain `localStorage`-only.
